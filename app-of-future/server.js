@@ -20,7 +20,10 @@ app.use(express.static(path.join(__dirname)));
 
 // Configuration
 const config = {
-    aiProvider: process.env.AI_PROVIDER || 'anthropic', // 'anthropic', 'openai', 'gemini'
+    aiProvider: process.env.AI_PROVIDER || 'lmstudio', // 'lmstudio', 'ollama', 'anthropic', 'openai', 'gemini'
+    lmStudioUrl: process.env.LM_STUDIO_URL || 'http://localhost:1234/v1/chat/completions',
+    lmStudioModel: process.env.LM_STUDIO_MODEL || 'qwen2.5',
+    ollamaModel: process.env.OLLAMA_MODEL || 'llama3',
     anthropicApiKey: process.env.ANTHROPIC_API_KEY,
     openaiApiKey: process.env.OPENAI_API_KEY,
     geminiApiKey: process.env.GEMINI_API_KEY,
@@ -30,6 +33,8 @@ const config = {
 // Memory storage
 let memory = {
     conversations: [],
+    calls: [],
+    messages: [],
     userPreferences: {},
     sessionLog: []
 };
@@ -44,6 +49,12 @@ function loadMemory() {
     } catch (error) {
         console.log('No existing memory found, starting fresh');
     }
+
+    memory.conversations = Array.isArray(memory.conversations) ? memory.conversations : [];
+    memory.calls = Array.isArray(memory.calls) ? memory.calls : [];
+    memory.messages = Array.isArray(memory.messages) ? memory.messages : [];
+    memory.userPreferences = memory.userPreferences || {};
+    memory.sessionLog = Array.isArray(memory.sessionLog) ? memory.sessionLog : [];
 }
 
 function saveMemory() {
@@ -55,12 +66,73 @@ loadMemory();
 
 // Routes
 
+app.get('/dashboard', (req, res) => {
+    res.sendFile(path.join(__dirname, 'templates', 'index.html'));
+});
+
 // 1. Flask-compatible endpoints for frontend compatibility
 app.get('/api/data', (req, res) => {
     res.json({
         message: "Hello from the Node.js Backend!",
         status: "connected",
         mode: "PHONE_MODE"
+    });
+});
+
+app.get('/api/status', (req, res) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const callsToday = memory.calls.filter(call => (call.start_time || '').slice(0, 10) === today).length;
+    const messagesToday = memory.messages.filter(message => (message.timestamp || '').slice(0, 10) === today).length;
+
+    res.json({
+        status: 'running',
+        mode: memory.userPreferences.mode || 'PHONE_MODE',
+        calls_handled: memory.calls.length,
+        messages_received: memory.messages.length,
+        emergency_calls: memory.calls.filter(call => call.is_emergency).length,
+        calls_today: callsToday,
+        messages_today: messagesToday
+    });
+});
+
+app.get('/api/calls', (req, res) => {
+    res.json(memory.calls.slice(-100));
+});
+
+app.get('/api/messages', (req, res) => {
+    res.json(memory.messages.slice(-100));
+});
+
+app.post('/api/test-ai', async (req, res) => {
+    try {
+        const { message = 'Hello, is Mohammed there?' } = req.body;
+        const result = await getDashboardAIResponse(message);
+        res.json(result);
+    } catch (error) {
+        console.error('Dashboard AI test error:', error);
+        res.status(500).json({
+            reply: 'AI test failed',
+            is_emergency: false,
+            is_spam: false,
+            action: 'None'
+        });
+    }
+});
+
+app.get('/api/settings', (req, res) => {
+    res.json(memory.userPreferences);
+});
+
+app.post('/api/settings', (req, res) => {
+    memory.userPreferences = {
+        ...memory.userPreferences,
+        ...req.body
+    };
+    saveMemory();
+
+    res.json({
+        status: 'saved',
+        profile: memory.userPreferences
     });
 });
 
@@ -354,6 +426,10 @@ async function getAIResponse(message, context) {
     ];
     
     switch (config.aiProvider) {
+        case 'lmstudio':
+            return await getLMStudioResponse(messages);
+        case 'ollama':
+            return await getOllamaResponse(messages);
         case 'anthropic':
             return await getAnthropicResponse(messages);
         case 'openai':
@@ -365,9 +441,45 @@ async function getAIResponse(message, context) {
     }
 }
 
+function detectEmergency(text = '') {
+    return /emergency|urgent|help|accident|hospital|police|fire|danger|911/i.test(text);
+}
+
+function detectSpam(text = '') {
+    return /warrant|arrest|irs|lottery|winner|click here|free money|discount|act now/i.test(text);
+}
+
+async function getDashboardAIResponse(message) {
+    const aiText = await getAIResponse(message, []);
+    const parsed = parseAIResponse(aiText);
+
+    return {
+        reply: aiText,
+        action: parsed.action || 'None',
+        is_emergency: detectEmergency(message) || detectEmergency(aiText),
+        is_spam: detectSpam(message) || detectSpam(aiText)
+    };
+}
+
+async function getLMStudioResponse(messages) {
+    try {
+        const response = await axios.post(config.lmStudioUrl, {
+            model: config.lmStudioModel,
+            messages: messages,
+            temperature: 0.7,
+            max_tokens: 1000
+        });
+        
+        return response.data.choices[0].message.content;
+    } catch (error) {
+        console.error('LM Studio Error:', error.message);
+        throw new Error('LM Studio API failed - make sure LM Studio is running with a model loaded');
+    }
+}
+
 async function getAnthropicResponse(messages) {
     const response = await axios.post('https://api.anthropic.com/v1/messages', {
-        model: 'claude-3-sonnet-20240229',
+        model: 'claude-3-5-sonnet-20241022',
         max_tokens: 1000,
         messages: messages
     }, {
@@ -383,7 +495,7 @@ async function getAnthropicResponse(messages) {
 
 async function getOpenAIResponse(messages) {
     const response = await axios.post('https://api.openai.com/v1/chat/completions', {
-        model: 'gpt-4',
+        model: 'gpt-4o',
         messages: messages,
         max_tokens: 1000
     }, {
@@ -399,6 +511,21 @@ async function getOpenAIResponse(messages) {
 async function getGeminiResponse(messages) {
     // Gemini API implementation would go here
     throw new Error('Gemini API not yet implemented');
+}
+
+async function getOllamaResponse(messages) {
+    try {
+        const response = await axios.post('http://localhost:11434/api/chat', {
+            model: config.ollamaModel,
+            messages: messages,
+            stream: false
+        });
+        
+        return response.data.message.content;
+    } catch (error) {
+        console.error('Ollama Error:', error.message);
+        throw new Error('Ollama API failed - make sure Ollama is running');
+    }
 }
 
 async function getCallDecision(number, name) {
@@ -429,12 +556,35 @@ async function simulateSetFocusMode(enabled, duration) {
 function handleIncomingMessage(data) {
     console.log('Incoming message:', data);
     memory.sessionLog.push(`Incoming message: ${data.sender} - ${data.content}`);
+    memory.messages.push({
+        id: Date.now(),
+        sender: data.sender || 'Unknown',
+        body: data.content || '',
+        direction: 'incoming',
+        timestamp: new Date().toISOString(),
+        processed: false,
+        ai_response: null,
+        is_emergency: detectEmergency(data.content || '')
+    });
     saveMemory();
 }
 
 function handleIncomingCall(data) {
     console.log('Incoming call:', data);
     memory.sessionLog.push(`Incoming call: ${data.number} (${data.name})`);
+    memory.calls.push({
+        id: Date.now(),
+        caller: data.number || 'Unknown',
+        caller_name: data.name || '',
+        start_time: new Date().toISOString(),
+        end_time: null,
+        transcript: data.message || '',
+        summary: '',
+        is_emergency: detectEmergency(data.message || ''),
+        is_spam: false,
+        status: 'received',
+        duration: 0
+    });
     saveMemory();
 }
 

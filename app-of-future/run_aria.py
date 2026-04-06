@@ -10,6 +10,7 @@ import time
 import subprocess
 import signal
 from datetime import datetime
+from pathlib import Path
 
 
 class AriaMonitor:
@@ -18,6 +19,8 @@ class AriaMonitor:
         self.restart_count = 0
         self.max_restarts = 5
         self.check_interval = 30  # seconds
+        self.base_dir = Path(__file__).resolve().parent
+        self.main_script = self.base_dir / "flask_app" / "main.py"
 
     def start(self):
         """Start the ARIA server"""
@@ -28,7 +31,8 @@ class AriaMonitor:
         env["FLASK_ENV"] = "production"
 
         self.process = subprocess.Popen(
-            [sys.executable, "server.py"],
+            [sys.executable, str(self.main_script)],
+            cwd=str(self.base_dir),
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

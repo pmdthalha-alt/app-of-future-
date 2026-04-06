@@ -5,7 +5,7 @@ from flask import Flask, request, jsonify, Response, render_template
 from flask_cors import CORS
 from twilio.twiml.voice_response import VoiceResponse, Gather, Say
 from twilio.rest import Client
-import openai
+import requests
 from elevenlabs import generate, play, set_api_key
 from dotenv import load_dotenv
 import logging
@@ -18,8 +18,16 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 CORS(app)
 
+# Use LM Studio (free local AI with Qwen 9B)
+LM_STUDIO_URL = os.getenv("LM_STUDIO_URL", "http://localhost:1234/v1/chat/completions")
+LM_STUDIO_MODEL = os.getenv("LM_STUDIO_MODEL", "qwen2.5")
+
+# Legacy Ollama config (alternative)
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3")
+openai_api_key = os.getenv('OPENAI_API_KEY', '')
+
 # Config
-openai.api_key = os.getenv('OPENAI_API_KEY')
 ELEVENLABS_API_KEY = os.getenv('ELEVENLABS_API_KEY')
 TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID')
 TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN')
@@ -83,22 +91,79 @@ def detect_emergency(text):
 
 def get_ai_response(transcript):
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-4o",
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"Caller said: {transcript}"}
-            ],
-            max_tokens=300,
-            temperature=0.7
-        )
+        # Try LM Studio first (free local AI)
+        if LM_STUDIO_URL:
+            try:
+                response = requests.post(
+                    LM_STUDIO_URL,
+                    json={
+                        "model": LM_STUDIO_MODEL,
+                        "messages": [
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": f"Caller said: {transcript}"}
+                        ],
+                        "temperature": 0.7,
+                        "max_tokens": 300
+                    },
+                    timeout=60
+                )
+                if response.status_code == 200:
+                    content = response.json()["choices"][0]["message"]["content"]
+                    try:
+                        result = json.loads(content)
+                        return result
+                    except:
+                        return {"reply": content[:200], "is_emergency": detect_emergency(content), "action": "continue"}
+            except Exception as lm_err:
+                logger.warning(f"LM Studio error: {lm_err}")
+
+        # Try Ollama (free)
+        if OLLAMA_URL:
+            try:
+                response = requests.post(
+                    f"{OLLAMA_URL}/api/chat",
+                    json={
+                        "model": OLLAMA_MODEL,
+                        "messages": [
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": f"Caller said: {transcript}"}
+                        ],
+                        "stream": False
+                    },
+                    timeout=30
+                )
+                if response.status_code == 200:
+                    content = response.json()["message"]["content"]
+                    try:
+                        result = json.loads(content)
+                        return result
+                    except:
+                        return {"reply": content[:200], "is_emergency": detect_emergency(content), "action": "continue"}
+            except Exception as ollama_err:
+                logger.warning(f"Ollama error: {ollama_err}")
         
-        content = response.choices[0].message.content
-        try:
-            result = json.loads(content)
-            return result
-        except:
-            return {"reply": content[:200], "is_emergency": detect_emergency(content), "action": "continue"}
+        # Fallback to OpenAI if configured
+        if openai_api_key and openai_api_key != "your_openai_api_key_here":
+            import openai
+            openai.api_key = openai_api_key
+            response = openai.ChatCompletion.create(
+                model="gpt-4o",
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": f"Caller said: {transcript}"}
+                ],
+                max_tokens=300,
+                temperature=0.7
+            )
+            content = response.choices[0].message.content
+            try:
+                result = json.loads(content)
+                return result
+            except:
+                return {"reply": content[:200], "is_emergency": detect_emergency(content), "action": "continue"}
+        
+        # No AI configured
+        return {"reply": "AI not configured. Please set up Ollama or OpenAI.", "is_emergency": False, "action": "end"}
     except Exception as e:
         logger.error(f"AI error: {e}")
         return {"reply": "Sorry, I'm having trouble. Please call back later.", "is_emergency": False, "action": "end"}
@@ -119,7 +184,7 @@ def send_emergency_sms(caller_info, transcript, ai_response):
     try:
         client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
         
-        message = f"🚨 EMERGENCY CALL ALERT\n\nCaller: {caller_info}\n\nTranscript:\n{transcript}\n\nARIA Response:\n{ai_response}"
+        message_text = f"🚨 EMERGENCY CALL ALERT\n\nCaller: {caller_info}\n\nTranscript:\n{transcript}\n\nARIA Response:\n{ai_response}"
         
         message = client.messages.create(
             body=message,
@@ -228,7 +293,7 @@ def handle_speech():
         caller = request.form.get('From', 'Unknown')
         
         if not speech_result:
-            return Response('<Response><Say>I didn't hear anything. Goodbye.</Say></Response>', mimetype='text/xml')
+            return Response('<Response><Say>I didn\'t hear anything. Goodbye.</Say></Response>', mimetype='text/xml')
         
         logger.info(f"Caller said: {speech_result}")
         
@@ -318,7 +383,7 @@ def make_call():
         client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
         
         call = client.calls.create(
-            twiml='<Response><Say>Hello, this is ARIA calling from Mohammed's phone.</Say></Response>',
+            twiml='<Response><Say>Hello, this is ARIA calling from Mohammed\'s phone.</Say></Response>',
             to=to_number,
             from_=TWILIO_PHONE_NUMBER
         )
@@ -332,7 +397,7 @@ if __name__ == '__main__':
     print("=" * 50)
     print("ARIA - AI Phone Agent")
     print("=" * 50)
-    print("Server running on http://localhost:5000")
+    print("Server running on http://localhost:3000")
     print("\nTwilio endpoints:")
     print("  /incoming-call - Twilio webhook for incoming calls")
     print("  /handle-speech - Handles caller speech")

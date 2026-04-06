@@ -63,6 +63,6 @@ echo "Web dashboard: http://localhost:5000"
 echo "Twilio webhooks: /incoming-call, /incoming-sms"
 echo ""
 
-# Run with gunicorn for production, flask for dev
+# Run the Flask dashboard from flask_app/main.py
 export FLASK_ENV=production
-gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 60 --access-logfile - --error-logfile - server:app
+python flask_app/main.py

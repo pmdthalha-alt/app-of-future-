@@ -14,7 +14,7 @@ from twilio.twiml.voice_response import (
 )
 from twilio.twiml.messaging_response import MessagingResponse
 from twilio.rest import Client
-import openai
+import requests
 from dotenv import load_dotenv
 import logging
 from pathlib import Path
@@ -32,8 +32,17 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 CORS(app)
 db = SQLAlchemy(app)
 
-# Config
-openai.api_key = os.getenv("OPENAI_API_KEY")
+# Config - Use LM Studio (free local AI)
+# LM Studio runs on http://localhost:1234/v1/chat/completions
+LM_STUDIO_URL = os.getenv("LM_STUDIO_URL", "http://localhost:1234/v1/chat/completions")
+LM_STUDIO_MODEL = os.getenv("LM_STUDIO_MODEL", "qwen2.5")
+
+# Legacy Ollama config (alternative)
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3")
+
+# Legacy OpenAI config (kept for reference but not used by default)
+openai_api_key = os.getenv("OPENAI_API_KEY", "")
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "Rachel")
 TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
@@ -272,30 +281,108 @@ def detect_spam(text):
 
 def get_ai_response(transcript, mode="call"):
     try:
-        response = openai.ChatCompletion.create(
-            model="gpt-4o",
-            messages=[
-                {"role": "system", "content": get_system_prompt()},
-                {
-                    "role": "user",
-                    "content": f"{'Caller said' if mode == 'call' else 'Message received'}: {transcript}",
-                },
-            ],
-            max_tokens=400,
-            temperature=0.7,
-        )
+        # Try LM Studio first (free local AI - user has Qwen 9B there)
+        if LM_STUDIO_URL:
+            try:
+                response = requests.post(
+                    LM_STUDIO_URL,
+                    json={
+                        "model": LM_STUDIO_MODEL,
+                        "messages": [
+                            {"role": "system", "content": get_system_prompt()},
+                            {
+                                "role": "user",
+                                "content": f"{'Caller said' if mode == 'call' else 'Message received'}: {transcript}",
+                            },
+                        ],
+                        "temperature": 0.7,
+                        "max_tokens": 400,
+                    },
+                    timeout=60,
+                )
+                if response.status_code == 200:
+                    content = response.json()["choices"][0]["message"]["content"]
+                    try:
+                        result = json.loads(content)
+                        return result
+                    except:
+                        return {
+                            "reply": content[:200] if len(content) > 200 else content,
+                            "is_emergency": detect_emergency(content),
+                            "is_spam": detect_spam(content),
+                            "action": "continue",
+                        }
+            except Exception as lm_err:
+                logger.warning(f"LM Studio failed: {lm_err}")
 
-        content = response.choices[0].message.content
-        try:
-            result = json.loads(content)
-            return result
-        except:
-            return {
-                "reply": content[:200] if len(content) > 200 else content,
-                "is_emergency": detect_emergency(content),
-                "is_spam": detect_spam(content),
-                "action": "continue",
-            }
+        # Try Ollama (free, local)
+        if OLLAMA_URL:
+            try:
+                response = requests.post(
+                    f"{OLLAMA_URL}/api/chat",
+                    json={
+                        "model": OLLAMA_MODEL,
+                        "messages": [
+                            {"role": "system", "content": get_system_prompt()},
+                            {
+                                "role": "user",
+                                "content": f"{'Caller said' if mode == 'call' else 'Message received'}: {transcript}",
+                            },
+                        ],
+                        "stream": False,
+                    },
+                    timeout=30,
+                )
+                if response.status_code == 200:
+                    content = response.json()["message"]["content"]
+                    try:
+                        result = json.loads(content)
+                        return result
+                    except:
+                        return {
+                            "reply": content[:200] if len(content) > 200 else content,
+                            "is_emergency": detect_emergency(content),
+                            "is_spam": detect_spam(content),
+                            "action": "continue",
+                        }
+            except Exception as ollama_err:
+                logger.warning(f"Ollama failed: {ollama_err}, falling back to OpenAI")
+
+        # Fallback to OpenAI if configured
+        if openai_api_key and openai_api_key != "your_openai_api_key_here":
+            import openai
+
+            openai.api_key = openai_api_key
+            response = openai.ChatCompletion.create(
+                model="gpt-4o",
+                messages=[
+                    {"role": "system", "content": get_system_prompt()},
+                    {
+                        "role": "user",
+                        "content": f"{'Caller said' if mode == 'call' else 'Message received'}: {transcript}",
+                    },
+                ],
+                max_tokens=400,
+                temperature=0.7,
+            )
+            content = response.choices[0].message.content
+            try:
+                result = json.loads(content)
+                return result
+            except:
+                return {
+                    "reply": content[:200] if len(content) > 200 else content,
+                    "is_emergency": detect_emergency(content),
+                    "is_spam": detect_spam(content),
+                    "action": "continue",
+                }
+
+        # No AI available
+        return {
+            "reply": "AI not configured. Please set up Ollama or OpenAI API key.",
+            "is_emergency": False,
+            "action": "end",
+        }
     except Exception as e:
         logger.error(f"AI error: {e}")
         return {

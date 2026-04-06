@@ -2,13 +2,10 @@
   "name": "aria-phone-agent",
   "version": "2.0.0",
   "description": "Adaptive Remote Intelligence Agent - Complete phone automation system",
-  "main": "server.py",
+  "main": "server.js",
   "scripts": {
-    "start": "python server.py",
-    "start:prod": "gunicorn --bind 0.0.0.0:5000 --workers 2 server:app",
-    "monitor": "python run_aria.py",
-    "setup": "pip install -r requirements.txt",
-    "dev": "python server.py"
+    "start": "node server.js",
+    "dev": "node server.js"
   },
   "keywords": [
     "ai",
@@ -21,7 +18,7 @@
     "webhook"
   ],
   "author": "ARIA Project",
-  "license": "MIT"
+  "license": "MIT",
   "dependencies": {
     "express": "^4.18.2",
     "cors": "^2.8.5",
@@ -34,25 +31,5 @@
   },
   "engines": {
     "node": ">=16.0.0"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/your-username/aria-phone-agent.git"
-  },
-  "bugs": {
-    "url": "https://github.com/your-username/aria-phone-agent/issues"
-  },
-  "homepage": "https://github.com/your-username/aria-phone-agent#readme",
-  "files": [
-    "index.html",
-    "app.js",
-    "style.css",
-    "server.js",
-    "ARIA_System_Prompt.txt",
-    "manifest.json",
-    "package.json",
-    "README.md",
-    "docs/",
-    "scripts/"
-  ]
+  }
 }

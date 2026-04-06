@@ -141,7 +141,7 @@ The system prompt is loaded from `ARIA_System_Prompt.txt` file for easy customiz
 
 ### Flask Server
 ```bash
-curl -X POST http://localhost:5000/ask \
+curl -X POST http://localhost:3000/ask \
   -H "Content-Type: application/json" \
   -d '{"message": "Check my messages"}'
 ```
@@ -172,7 +172,7 @@ Or use a tool like Postman to send POST requests to `/ask` with JSON body.
 ## 🌐 Web Interface
 
 The system includes a complete web interface:
-- **URL**: `http://localhost:5000` (Flask) or `http://localhost:3000` (Node.js)
+- **URL**: `http://localhost:3000` (Flask) or `http://localhost:3000` (Node.js)
 - **Features**: Terminal-style log, command input, status indicators, quick actions
 - **Voice Input**: Ctrl+V for voice commands
 - **Mode Switching**: Ctrl+M to toggle modes
@@ -244,6 +244,6 @@ pip list
 npm list
 
 # Test API endpoints
-curl http://localhost:5000/api/data
+curl http://localhost:3000/api/data
 curl http://localhost:3000/api/test
 ```

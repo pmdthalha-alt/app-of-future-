@@ -36,6 +36,6 @@ echo Starting ARIA...
 echo Dashboard: http://localhost:5000
 echo.
 
-REM Run with gunicorn for production
+REM Run the Flask dashboard from flask_app/main.py
 set FLASK_ENV=production
-gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 60 server:app
+python flask_app\main.py

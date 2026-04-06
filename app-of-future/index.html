@@ -55,6 +55,28 @@
             margin-top: 3rem;
         }
 
+        .launch-notice {
+            background: linear-gradient(135deg, #fff7d6, #ffe9a8);
+            border: 1px solid #f0cf6a;
+            border-radius: 12px;
+            color: #4a3a00;
+            padding: 1.25rem;
+            margin-top: 2rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+        }
+
+        .launch-notice h2 {
+            margin: 0 0 0.5rem 0;
+            font-size: 1.25rem;
+        }
+
+        .launch-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
         .card {
             background: var(--card-bg);
             border-radius: 12px;
@@ -178,6 +200,21 @@
     </header>
 
     <div class="container">
+        <div class="launch-notice">
+            <h2>Use the main.py dashboard, not Live Server</h2>
+            <p>
+                This page is the documentation launcher. If a button opens raw text like
+                <code>docs/iOS_SETUP.md</code>, that part is working as designed.
+                The interactive ARIA app runs from <code>flask_app/main.py</code> at
+                <strong>http://127.0.0.1:5000</strong>, not from Live Server.
+            </p>
+            <div class="launch-actions">
+                <a href="http://127.0.0.1:5000/" class="btn">Open main.py Dashboard</a>
+                <a href="http://127.0.0.1:5000/iphone" class="btn btn-secondary">Open iPhone Page</a>
+                <a href="docs/QUICK_START.md" class="btn btn-secondary">Open Quick Start</a>
+            </div>
+        </div>
+
         <div class="card-grid">
             <div class="card">
                 <h3>🚀 Quick Start</h3>
@@ -288,19 +325,8 @@ app-of-future/
     </footer>
 
     <script>
-        // Simple interactive demo
+        // Simple status animation for the docs launcher
         document.addEventListener('DOMContentLoaded', function() {
-            const cards = document.querySelectorAll('.card');
-            
-            cards.forEach(card => {
-                card.addEventListener('click', function() {
-                    if (this.querySelector('a')) {
-                        this.querySelector('a').click();
-                    }
-                });
-            });
-
-            // Add some interactivity
             const statusIndicators = document.querySelectorAll('.status-indicator');
             statusIndicators.forEach(indicator => {
                 setInterval(() => {

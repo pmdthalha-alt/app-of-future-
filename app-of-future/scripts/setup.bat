@@ -120,8 +120,8 @@ echo ==================
 echo.
 echo 📋 Next Steps:
 echo 1. Edit the .env file with your API keys
-echo 2. Run the application:
-echo    - Flask: python app.py
+ echo 2. Run the application from the flask_app folder:
+echo    - Flask: python main.py
 echo    - Node.js: npm start (if available)
 echo.
 echo 🌐 Access the application at:

@@ -1,315 +1,362 @@
-// ARIA Flask App - Frontend JavaScript Logic
-
-class ARIAInterface {
+class AriaDashboard {
     constructor() {
-        this.currentMode = 'PHONE_MODE';
-        this.isProcessing = false;
         this.recognition = null;
+        this.state = null;
         this.init();
     }
 
     init() {
-        this.setupEventListeners();
-        this.updateModeDisplay();
-        this.loadVoiceRecognition();
-        this.startStatusUpdates();
+        this.bindKeyboardShortcuts();
+        this.setupVoiceRecognition();
+        this.refreshDashboard();
+        setInterval(() => this.refreshDashboard(true), 10000);
     }
 
-    setupEventListeners() {
-        // Command input
-        const input = document.getElementById('command-input');
-        input.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
+    bindKeyboardShortcuts() {
+        document.addEventListener('keydown', (event) => {
+            if (event.ctrlKey && event.key === 'Enter') {
+                event.preventDefault();
                 this.sendCommand();
             }
         });
+    }
 
-        // Voice input button
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key.toLowerCase() === 'v') {
-                e.preventDefault();
-                this.toggleVoiceInput();
+    setupVoiceRecognition() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            return;
+        }
+
+        this.recognition = new SpeechRecognition();
+        this.recognition.continuous = false;
+        this.recognition.interimResults = false;
+        this.recognition.lang = 'en-US';
+        this.recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            document.getElementById('command-input').value = transcript;
+        };
+    }
+
+    async fetchJson(url, options = {}) {
+        const response = await fetch(url, options);
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || 'Request failed');
+        }
+        return data;
+    }
+
+    async refreshDashboard(quiet = false) {
+        try {
+            const data = await this.fetchJson('/api/dashboard');
+            this.state = data;
+            this.renderStatus(data);
+            this.renderSettings(data.settings);
+            this.renderContacts(data.contacts);
+            this.renderCalls(data.calls);
+            this.renderMessages(data.messages);
+            this.renderEvents(data.events);
+            this.renderWebhooks(data.webhooks);
+            if (!quiet) {
+                this.logLocal('system', 'Dashboard refreshed');
             }
-        });
+        } catch (error) {
+            this.setConnectionState(false);
+            this.logLocal('error', error.message);
+        }
+    }
+
+    renderStatus(data) {
+        const { settings, stats, ai, twilio } = data;
+        document.getElementById('backend-status').textContent = 'ONLINE';
+        document.getElementById('lm-status').textContent = ai.reachable ? 'CONNECTED' : 'OFFLINE';
+        document.getElementById('twilio-status').textContent = twilio.configured ? 'READY' : 'NOT SET';
+        document.getElementById('calls-total').textContent = stats.calls_total;
+        document.getElementById('messages-total').textContent = stats.messages_total;
+        document.getElementById('blocked-total').textContent = stats.blocked_calls + stats.blocked_messages;
+        document.getElementById('agent-state-chip').textContent = settings.agent_enabled ? 'ON' : 'OFF';
+
+        document.getElementById('mode-text').textContent = settings.agent_enabled ? 'AGENT ENABLED' : 'AGENT OFF';
+        document.getElementById('status-dot').style.backgroundColor = settings.agent_enabled ? '#00ff88' : '#ff6b6b';
+        document.getElementById('status-dot').style.boxShadow = settings.agent_enabled ? '0 0 10px #00ff88' : '0 0 10px #ff6b6b';
+
+        this.setConnectionState(true);
+    }
+
+    setConnectionState(connected) {
+        const connDot = document.getElementById('conn-dot');
+        const connText = document.getElementById('conn-text');
+        connDot.style.backgroundColor = connected ? '#00ff88' : '#ff6b6b';
+        connText.textContent = connected ? 'CONNECTED' : 'DISCONNECTED';
+        connText.style.color = connected ? '#00ff88' : '#ff6b6b';
+    }
+
+    renderSettings(settings) {
+        document.getElementById('agent-enabled').checked = !!settings.agent_enabled;
+        document.getElementById('user-name').value = settings.user_name || '';
+        document.getElementById('agent-name').value = settings.agent_name || '';
+        document.getElementById('owner-phone').value = settings.owner_phone || '';
+        document.getElementById('twilio-voice').value = settings.twilio_voice || 'alice';
+        document.getElementById('public-base-url').value = settings.public_base_url || '';
+        document.getElementById('lm-studio-url').value = settings.lm_studio_url || '';
+        document.getElementById('lm-studio-model').value = settings.lm_studio_model || '';
+        document.getElementById('mode').value = settings.mode || 'PHONE_MODE';
+        document.getElementById('block-unknown-callers').checked = !!settings.block_unknown_callers;
+        document.getElementById('block-unknown-sms').checked = !!settings.block_unknown_sms;
+        document.getElementById('auto-reply-sms').checked = !!settings.auto_reply_sms;
+        document.getElementById('save-recordings').checked = !!settings.save_recordings;
+    }
+
+    renderContacts(contacts) {
+        const container = document.getElementById('contact-list');
+        if (!contacts.length) {
+            container.innerHTML = '<div class="empty-state">No contacts saved yet.</div>';
+            return;
+        }
+
+        container.innerHTML = contacts.map((contact) => `
+            <div class="list-item">
+                <div>
+                    <strong>${this.escapeHtml(contact.name)}</strong>
+                    <div class="meta">${this.escapeHtml(contact.phone)} • ${this.escapeHtml(contact.category)}</div>
+                </div>
+                <button class="danger-btn" onclick="deleteContact(${contact.id})">Delete</button>
+            </div>
+        `).join('');
+    }
+
+    renderCalls(calls) {
+        const container = document.getElementById('call-list');
+        if (!calls.length) {
+            container.innerHTML = '<div class="empty-state">No calls saved yet.</div>';
+            return;
+        }
+
+        container.innerHTML = calls.map((call) => `
+            <div class="list-item vertical">
+                <div class="list-title-row">
+                    <strong>${this.escapeHtml(call.caller_name || call.caller_number)}</strong>
+                    <span class="pill ${call.blocked ? 'pill-danger' : 'pill-soft'}">${this.escapeHtml(call.status || 'received')}</span>
+                </div>
+                <div class="meta">${this.escapeHtml(call.caller_number)} • ${this.escapeHtml(call.started_at || '')}</div>
+                <div class="body-text">${this.escapeHtml(call.transcript || 'No transcript yet.')}</div>
+                ${call.recording_url ? `<a class="linkish" href="${call.recording_url}" target="_blank" rel="noreferrer">Open recording</a>` : ''}
+            </div>
+        `).join('');
+    }
+
+    renderMessages(messages) {
+        const container = document.getElementById('message-list');
+        if (!messages.length) {
+            container.innerHTML = '<div class="empty-state">No messages saved yet.</div>';
+            return;
+        }
+
+        container.innerHTML = messages.map((message) => `
+            <div class="list-item vertical">
+                <div class="list-title-row">
+                    <strong>${this.escapeHtml(message.sender_name || message.sender_number)}</strong>
+                    <span class="pill ${message.blocked ? 'pill-danger' : 'pill-soft'}">${this.escapeHtml(message.classification || 'unknown')}</span>
+                </div>
+                <div class="meta">${this.escapeHtml(message.sender_number)} • ${this.escapeHtml(message.created_at || '')}</div>
+                <div class="body-text">${this.escapeHtml(message.body || '')}</div>
+                ${message.ai_reply ? `<div class="reply-text">ARIA: ${this.escapeHtml(message.ai_reply)}</div>` : ''}
+            </div>
+        `).join('');
+    }
+
+    renderEvents(events) {
+        const container = document.getElementById('terminal-log');
+        if (!events.length) {
+            container.innerHTML = '<div class="empty-state">No activity yet.</div>';
+            return;
+        }
+
+        container.innerHTML = events.map((event) => `
+            <div class="log-entry ${this.eventClass(event.level)}">
+                <span class="timestamp">[${this.escapeHtml(event.created_at)}]</span>
+                <span class="message">${this.escapeHtml(event.message)}</span>
+            </div>
+        `).join('');
+    }
+
+    renderWebhooks(webhooks) {
+        document.getElementById('webhook-call').textContent = webhooks.incoming_call || '(set Public base URL first)';
+        document.getElementById('webhook-sms').textContent = webhooks.incoming_sms || '(set Public base URL first)';
+        document.getElementById('webhook-status').textContent = webhooks.call_status || '(set Public base URL first)';
+    }
+
+    async saveSettings() {
+        const payload = {
+            agent_enabled: document.getElementById('agent-enabled').checked,
+            user_name: document.getElementById('user-name').value.trim(),
+            agent_name: document.getElementById('agent-name').value.trim(),
+            owner_phone: document.getElementById('owner-phone').value.trim(),
+            twilio_voice: document.getElementById('twilio-voice').value.trim(),
+            public_base_url: document.getElementById('public-base-url').value.trim(),
+            lm_studio_url: document.getElementById('lm-studio-url').value.trim(),
+            lm_studio_model: document.getElementById('lm-studio-model').value.trim(),
+            mode: document.getElementById('mode').value.trim(),
+            block_unknown_callers: document.getElementById('block-unknown-callers').checked,
+            block_unknown_sms: document.getElementById('block-unknown-sms').checked,
+            auto_reply_sms: document.getElementById('auto-reply-sms').checked,
+            save_recordings: document.getElementById('save-recordings').checked,
+        };
+
+        try {
+            await this.fetchJson('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            this.logLocal('system', 'Settings saved');
+            await this.refreshDashboard(true);
+        } catch (error) {
+            this.logLocal('error', error.message);
+        }
+    }
+
+    async toggleAgent() {
+        const enabled = document.getElementById('agent-enabled').checked;
+        try {
+            await this.fetchJson('/api/toggle-agent', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled }),
+            });
+            this.logLocal('action', `Agent turned ${enabled ? 'on' : 'off'}`);
+            await this.refreshDashboard(true);
+        } catch (error) {
+            this.logLocal('error', error.message);
+        }
+    }
+
+    async addContact() {
+        const payload = {
+            name: document.getElementById('contact-name').value.trim(),
+            phone: document.getElementById('contact-phone').value.trim(),
+            category: document.getElementById('contact-category').value,
+        };
+
+        try {
+            await this.fetchJson('/api/contacts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            document.getElementById('contact-name').value = '';
+            document.getElementById('contact-phone').value = '';
+            this.logLocal('system', 'Contact saved');
+            await this.refreshDashboard(true);
+        } catch (error) {
+            this.logLocal('error', error.message);
+        }
+    }
+
+    async deleteContact(contactId) {
+        try {
+            await this.fetchJson(`/api/contacts/${contactId}`, { method: 'DELETE' });
+            this.logLocal('action', `Deleted contact #${contactId}`);
+            await this.refreshDashboard(true);
+        } catch (error) {
+            this.logLocal('error', error.message);
+        }
     }
 
     async sendCommand() {
-        if (this.isProcessing) return;
-
-        const input = document.getElementById('command-input');
-        const message = input.value.trim();
-
-        if (!message) return;
-
-        this.isProcessing = true;
-        this.addLogEntry('user', message);
-        input.value = '';
-        this.setProcessingState(true);
+        const message = document.getElementById('command-input').value.trim();
+        const type = document.getElementById('test-type').value;
+        if (!message) {
+            return;
+        }
 
         try {
-            const response = await fetch('/api/chat', {
+            const data = await this.fetchJson('/api/test-ai', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ message: message })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message, type }),
             });
-
-            const data = await response.json();
-
-            if (data.success) {
-                this.handleAIResponse(data.response);
-            } else {
-                this.addLogEntry('system', `Error: ${data.error}`);
-            }
+            this.renderAiResult(data.result);
+            this.logLocal('user', `Ran ${type} test: ${message}`);
+            await this.refreshDashboard(true);
         } catch (error) {
-            this.addLogEntry('system', `Network Error: ${error.message}`);
-        } finally {
-            this.isProcessing = false;
-            this.setProcessingState(false);
+            this.logLocal('error', error.message);
         }
     }
 
-    handleAIResponse(response) {
-        // Update mode if changed
-        if (response.mode && response.mode !== this.currentMode) {
-            this.currentMode = response.mode;
-            this.updateModeDisplay();
-        }
-
-        // Add AI response to log
-        this.addLogEntry('ai', response.spoken_reply);
-
-        // Handle action
-        if (response.action && response.action !== 'None') {
-            this.addLogEntry('action', `Executing: ${response.action}`);
-            this.executeAction(response.action, response.details);
-        }
-
-        // Update status
-        this.updateStatus('last-action', response.action || 'No action');
+    renderAiResult(result) {
+        document.getElementById('ai-reply').textContent = result.reply || '-';
+        document.getElementById('ai-action').textContent = result.action || '-';
+        document.getElementById('ai-summary').textContent = result.summary || '-';
+        document.getElementById('ai-provider').textContent = result.provider || '-';
     }
 
-    addLogEntry(type, message) {
-        const logContainer = document.getElementById('terminal-log');
-        const entry = document.createElement('div');
-        entry.className = `log-entry ${type}`;
-        
-        const timestamp = new Date().toLocaleTimeString();
-        entry.innerHTML = `
-            <span class="timestamp">[${timestamp}]</span>
-            <span class="message">${message}</span>
-        `;
-
-        logContainer.appendChild(entry);
-        logContainer.scrollTop = logContainer.scrollHeight;
-    }
-
-    updateModeDisplay() {
-        const modeText = document.getElementById('mode-text');
-        const statusDot = document.getElementById('status-dot');
-
-        modeText.textContent = this.currentMode;
-        
-        if (this.currentMode === 'AGENT_MODE') {
-            statusDot.style.backgroundColor = '#ffd166';
-            statusDot.style.boxShadow = '0 0 10px #ffd166';
-            document.body.classList.add('agent-mode');
-            document.body.classList.remove('phone-mode');
-        } else {
-            statusDot.style.backgroundColor = '#00ff88';
-            statusDot.style.boxShadow = '0 0 10px #00ff88';
-            document.body.classList.add('phone-mode');
-            document.body.classList.remove('agent-mode');
-        }
-    }
-
-    setProcessingState(processing) {
-        const input = document.getElementById('command-input');
-        const sendBtn = document.querySelector('.send-btn');
-        
-        if (processing) {
-            input.classList.add('processing');
-            sendBtn.classList.add('processing');
-            sendBtn.textContent = 'PROCESSING...';
-        } else {
-            input.classList.remove('processing');
-            sendBtn.classList.remove('processing');
-            sendBtn.textContent = 'SEND';
-        }
-    }
-
-    loadVoiceRecognition() {
-        if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            this.recognition = new SpeechRecognition();
-            this.recognition.continuous = false;
-            this.recognition.interimResults = false;
-            this.recognition.lang = 'en-US';
-
-            this.recognition.onresult = (event) => {
-                const transcript = event.results[0][0].transcript;
-                document.getElementById('command-input').value = transcript;
-                this.sendCommand();
-            };
-
-            this.recognition.onend = () => {
-                this.toggleVoiceButton(false);
-            };
-
-            this.recognition.onerror = (event) => {
-                this.addLogEntry('system', `Voice Error: ${event.error}`);
-                this.toggleVoiceButton(false);
-            };
-        } else {
-            this.addLogEntry('system', 'Voice recognition not supported in this browser');
-            document.getElementById('voice-btn').disabled = true;
-        }
-    }
-
-    toggleVoiceInput() {
-        if (!this.recognition) return;
-
-        const isActive = document.getElementById('voice-btn').classList.contains('active');
-        
-        if (isActive) {
-            this.recognition.stop();
-        } else {
-            this.recognition.start();
-            this.toggleVoiceButton(true);
-        }
-    }
-
-    toggleVoiceButton(active) {
-        const btn = document.getElementById('voice-btn');
-        const micIcon = btn.querySelector('.mic-icon');
-        
-        if (active) {
-            btn.classList.add('active');
-            btn.style.borderColor = '#ffd166';
-            btn.style.background = 'rgba(255, 209, 102, 0.1)';
-            micIcon.style.color = '#ffd166';
-            micIcon.textContent = '🔴';
-        } else {
-            btn.classList.remove('active');
-            btn.style.borderColor = '';
-            btn.style.background = '';
-            micIcon.style.color = '';
-            micIcon.textContent = '🎤';
-        }
-    }
-
-    toggleMode() {
-        const newMode = this.currentMode === 'PHONE_MODE' ? 'AGENT_MODE' : 'PHONE_MODE';
-        this.currentMode = newMode;
-        this.updateModeDisplay();
-        this.addLogEntry('system', `Switched to ${newMode}`);
-    }
-
-    quickAction(action) {
-        document.getElementById('command-input').value = action;
+    quickAction(text) {
+        document.getElementById('command-input').value = text;
+        document.getElementById('test-type').value = 'command';
         this.sendCommand();
     }
 
-    executeAction(action, details) {
-        // This would trigger the webhook to your phone automation
-        this.addLogEntry('action', `Webhook triggered: ${action}`);
-        
-        // Visual feedback
-        const statusItem = document.querySelector('.status-item:last-child');
-        statusItem.classList.add('border-warning');
-        setTimeout(() => statusItem.classList.remove('border-warning'), 1000);
+    toggleVoiceInput() {
+        if (!this.recognition) {
+            this.logLocal('error', 'Voice recognition is not supported in this browser');
+            return;
+        }
+        this.recognition.start();
     }
 
     clearLog() {
-        const logContainer = document.getElementById('terminal-log');
-        logContainer.innerHTML = '';
-        this.addLogEntry('system', 'Log cleared');
+        document.getElementById('terminal-log').innerHTML = '';
     }
 
     saveLog() {
-        const logContainer = document.getElementById('terminal-log');
-        const logContent = logContainer.innerText;
-        const blob = new Blob([logContent], { type: 'text/plain' });
+        const content = document.getElementById('terminal-log').innerText;
+        const blob = new Blob([content], { type: 'text/plain' });
         const url = URL.createObjectURL(blob);
-        
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `aria_log_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `aria-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
         URL.revokeObjectURL(url);
-        
-        this.addLogEntry('system', 'Log saved to file');
     }
 
-    updateStatus(key, value) {
-        const element = document.getElementById(key);
-        if (element) {
-            element.textContent = value;
-        }
+    logLocal(type, message) {
+        const container = document.getElementById('terminal-log');
+        const entry = document.createElement('div');
+        entry.className = `log-entry ${type}`;
+        entry.innerHTML = `<span class="timestamp">[${new Date().toISOString()}]</span><span class="message">${this.escapeHtml(message)}</span>`;
+        container.prepend(entry);
     }
 
-    startStatusUpdates() {
-        // Simulate status updates
-        setInterval(() => {
-            const responseTime = Math.floor(Math.random() * 500) + 100;
-            const memoryUsage = Math.floor(Math.random() * 30) + 20;
-            
-            this.updateStatus('response-time', `${responseTime} ms`);
-            this.updateStatus('memory-usage', `${memoryUsage}%`);
-        }, 2000);
+    eventClass(level) {
+        if (level === 'warning') return 'action';
+        if (level === 'error') return 'error';
+        return 'system';
+    }
+
+    escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 }
 
-// Initialize ARIA interface when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
-    window.aria = new ARIAInterface();
+    window.ariaApp = new AriaDashboard();
 });
 
-// Keyboard shortcuts
-document.addEventListener('keydown', (e) => {
-    // Ctrl + Enter to send command
-    if (e.ctrlKey && e.key === 'Enter') {
-        e.preventDefault();
-        window.aria.sendCommand();
-    }
-    
-    // Ctrl + M to toggle mode
-    if (e.ctrlKey && e.key.toLowerCase() === 'm') {
-        e.preventDefault();
-        window.aria.toggleMode();
-    }
-    
-    // Ctrl + L to clear log
-    if (e.ctrlKey && e.key.toLowerCase() === 'l') {
-        e.preventDefault();
-        window.aria.clearLog();
-    }
-});
-
-// Add some CSS-in-JS for dynamic styles
-const style = document.createElement('style');
-style.textContent = `
-    .agent-mode {
-        --accent-color: #ffd166;
-        --accent-glow: #ffd16633;
-    }
-    
-    .phone-mode {
-        --accent-color: #00f2ff;
-        --accent-glow: #00f2ff33;
-    }
-    
-    .processing {
-        border-color: #ffd166 !important;
-        box-shadow: 0 0 10px #ffd166 !important;
-        background: rgba(255, 209, 102, 0.1) !important;
-    }
-    
-    .active {
-        animation: pulse 1s infinite;
-    }
-`;
-document.head.appendChild(style);
+window.refreshDashboard = () => window.ariaApp?.refreshDashboard();
+window.saveSettings = () => window.ariaApp?.saveSettings();
+window.toggleAgent = () => window.ariaApp?.toggleAgent();
+window.addContact = () => window.ariaApp?.addContact();
+window.deleteContact = (contactId) => window.ariaApp?.deleteContact(contactId);
+window.sendCommand = () => window.ariaApp?.sendCommand();
+window.quickAction = (text) => window.ariaApp?.quickAction(text);
+window.toggleVoiceInput = () => window.ariaApp?.toggleVoiceInput();
+window.clearLog = () => window.ariaApp?.clearLog();
+window.saveLog = () => window.ariaApp?.saveLog();

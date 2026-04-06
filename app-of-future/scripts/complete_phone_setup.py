@@ -97,7 +97,7 @@ class CompletePhoneSetup:
                 print(f"✓ Set platform to: {platform}")
             
             # Ask for base URL
-            base_url = input("Base URL (default: http://localhost:5000): ").strip()
+            base_url = input("Base URL (default: http://localhost:3000): ").strip()
             if base_url:
                 config['base_url'] = base_url
                 print(f"✓ Set base URL to: {base_url}")

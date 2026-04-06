@@ -46,7 +46,7 @@ class PhoneController:
     def get_default_config(self) -> Dict:
         """Return default configuration"""
         return {
-            "base_url": "http://localhost:5000",
+            "base_url": "http://localhost:3000",
             "platform": "android",
             "api_key": "",
             "tasker_profile": {

@@ -1,48 +1,37 @@
 {
-  "name": "ARIA Control",
-  "shortcutName": "ARIA Control",
-  "actions": [
+  "shortcuts": [
     {
-      "type": "AskForInput",
-      "title": "Ask for Input",
-      "parameters": {
-        "text": "What do you need?",
-        "type": "Text"
+      "name": "ARIA Toggle On",
+      "description": "Turns the ARIA phone agent on",
+      "endpoint": "/api/shortcut/toggle",
+      "method": "POST",
+      "json_body": {
+        "enabled": true
       }
     },
     {
-      "type": "GetContentsOfURL",
-      "title": "Get Contents of URL",
-      "parameters": {
-        "url": "https://YOUR_SERVER/webhook",
-        "method": "POST",
-        "headers": {
-          "Content-Type": "application/json"
-        },
-        "body": {
-          "action": "voice_command",
-          "command": "${input}"
-        }
+      "name": "ARIA Toggle Off",
+      "description": "Turns the ARIA phone agent off",
+      "endpoint": "/api/shortcut/toggle",
+      "method": "POST",
+      "json_body": {
+        "enabled": false
       }
     },
     {
-      "type": "If",
-      "title": "If",
-      "parameters": {
-        "condition": "${result} contains \"reply\""
-      },
-      "actions": [
-        {
-          "type": "SpeakText",
-          "title": "Speak Text",
-          "parameters": {
-            "text": "${result.reply}",
-            "rate": 0.5
-          }
-        }
-      ]
+      "name": "Ask ARIA",
+      "description": "Sends a spoken or typed command to the ARIA server",
+      "endpoint": "/api/shortcut/command",
+      "method": "POST",
+      "json_body": {
+        "command": "${ProvidedInput}"
+      }
+    },
+    {
+      "name": "ARIA Summary",
+      "description": "Gets the latest summary text for Siri or display",
+      "endpoint": "/api/shortcut/status",
+      "method": "GET"
     }
-  ],
-  "trigger": "Siri",
-  "phrase": "Hey ARIA"
+  ]
 }

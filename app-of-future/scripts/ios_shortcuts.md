@@ -1,84 +1,168 @@
-# ARIA iOS Shortcuts Setup
+# ARIA iPhone Setup
 
-## Quick Setup
+This setup uses:
 
-### 1. Create Main ARIA Shortcut
+- the Flask app in `flask_app/main.py`
+- the iPhone page at `/iphone`
+- iOS Shortcuts for simple control actions
+- Twilio for calls and texts
 
-Open Shortcuts app → Create new shortcut → Add actions:
+## Important iPhone Reality Check
 
-```
-Text > "Hey ARIA"
-→ Ask for Input > "What do you need?"
-→ Get Contents of URL
-   URL: https://YOUR_SERVER/webhook
-   Method: POST
-   Headers: Content-Type: application/json
-   Body: {"action": "voice_command", "command": "%ASKEDINPUT"}
-→ If %JSON contains "reply"
-   Speak Text > %JSON["reply"]
-```
+Use this setup as an iPhone companion and control panel.
 
-### 2. Auto-reply to Messages
+- Safari + Shortcuts can control your ARIA server
+- Twilio handles the phone line for AI calls and SMS
+- your iPhone can check status, turn the agent on/off, and send commands
 
-Create Automation → Message → Received → Add:
-```
-Get Contents of URL
-   URL: https://YOUR_SERVER/incoming-sms
-   Method: POST
-   Body: {"From": "%SMSENDER", "Body": "%SMSBODY"}
-→ If %JSON contains "reply"
-   Send Message > %JSON["reply"] to %SMSENDER
+If you want ARIA to handle your real personal number, the usual path is to forward your calls to the Twilio number when you want the agent active.
+
+## 1. Open The iPhone Page
+
+In Safari on your iPhone, open:
+
+```text
+https://YOUR_SERVER/iphone
 ```
 
-### 3. Call Screening
+Then tap:
 
-Create Automation → Phone → Incoming Call → Add:
-```
-Get URL Contents
-   URL: https://YOUR_SERVER/webhook
-   Method: POST
-   Body: {"action": "screen_call", "caller": "%CALLERNAME"}
-→ If %JSON["action"] == "block"
-   End Call
-→ Else
-   Speak Text > "%JSON['message']"
+```text
+Share -> Add to Home Screen
 ```
 
-### 4. Morning Routine
+This gives you a simple app-like control page on your iPhone.
 
-Create Personal Automation → Time → 7:00 AM → Add:
+## 2. Shortcut Endpoints
+
+Use these URLs in Shortcuts:
+
+- Status: `https://YOUR_SERVER/api/shortcut/status`
+- Toggle: `https://YOUR_SERVER/api/shortcut/toggle`
+- Command: `https://YOUR_SERVER/api/shortcut/command`
+- Summary: `https://YOUR_SERVER/api/shortcut/summary`
+
+## 3. Shortcut: Toggle ARIA
+
+Create a Shortcut named `ARIA Toggle`.
+
+Actions:
+
+1. `Get Contents of URL`
+   URL: `https://YOUR_SERVER/api/shortcut/toggle`
+   Method: `POST`
+   Request Body: JSON
+   JSON:
+
+```json
+{
+  "enabled": true
+}
 ```
-Get Contents of URL
-   URL: https://YOUR_SERVER/api/status
-→ Get Contents of URL
-   URL: https://weather-api.com/forecast
-→ Show Notification > "Good morning! Weather: %WEATHER"
+
+2. `Get Dictionary Value`
+   Key: `reply`
+
+3. `Speak Text`
+   Text: result from `reply`
+
+Duplicate it and change `enabled` to `false` for an OFF shortcut.
+
+## 4. Shortcut: Ask ARIA
+
+Create a Shortcut named `Ask ARIA`.
+
+Actions:
+
+1. `Ask for Input`
+   Prompt: `What do you want ARIA to do?`
+
+2. `Get Contents of URL`
+   URL: `https://YOUR_SERVER/api/shortcut/command`
+   Method: `POST`
+   Request Body: JSON
+   JSON:
+
+```json
+{
+  "command": "Provided Input"
+}
 ```
 
-## Shortcut Actions Reference
+3. `Get Dictionary Value`
+   Key: `reply`
 
-| Action | URL | Body |
-|--------|-----|------|
-| Send SMS | POST /api/send-sms | {"phone": "+123...", "message": "..."} |
-| Get Status | GET /api/status | - |
-| Voice Command | POST /webhook | {"action": "voice_command", "command": "..."} |
-| Emergency | POST /webhook | {"action": "trigger_emergency", "details": "..."} |
+4. `Speak Text`
+   Text: result from `reply`
 
-## Variables to Set
+## 5. Shortcut: Check Summary
 
-Create these variables in Shortcuts:
-- `ARIA_SERVER` = "https://your-server.com"
-- `USER_PHONE` = "+1234567890"
-- `VIP_CONTACTS` = "Mom,Dad,Boss"
+Create a Shortcut named `ARIA Summary`.
 
-## Testing
+Actions:
 
-1. Run the shortcut manually
-2. Check server logs at /api/status
-3. Enable notifications for each automation
+1. `Get Contents of URL`
+   URL: `https://YOUR_SERVER/api/shortcut/status`
+   Method: `GET`
 
-## Troubleshooting
+2. `Get Dictionary Value`
+   Key: `summary_text`
 
-- **URL not working**: Use ngrok for local testing
-- **Actions not running**: Check "Allow Untrusted Shortcuts" in Settings
-- **Siri not responding**: Re-record Siri phrase in shortcut settings
+3. `Show Result`
+
+You can replace `Show Result` with `Speak Text` if you want Siri to read it aloud.
+
+## 6. Twilio Setup
+
+In the ARIA dashboard:
+
+1. Set `Public base URL`
+2. Save settings
+3. Copy the webhook URLs shown in the dashboard
+
+In Twilio, set:
+
+- Voice webhook -> `/incoming-call`
+- Messaging webhook -> `/incoming-sms`
+- Status callback -> `/call-status`
+
+## 7. LM Studio Setup
+
+In LM Studio:
+
+1. Load your model
+2. Start the local server
+3. Make sure it is reachable at:
+
+```text
+http://127.0.0.1:1234/v1/chat/completions
+```
+
+If your Flask app is on another machine, update the LM Studio URL in the dashboard.
+
+## 8. Recommended iPhone Workflow
+
+Use:
+
+- the iPhone page for everyday control
+- `ARIA Toggle` to switch the agent on or off
+- `Ask ARIA` for quick spoken commands
+- `ARIA Summary` to check what happened
+
+## 9. What This iPhone Setup Does Well
+
+- works from Safari
+- can be added to Home Screen
+- gives you fast on/off control
+- lets Siri Shortcuts talk to your ARIA server
+- shows recent calls, messages, and activity
+
+## 10. What Still Must Stay Running
+
+For ARIA to stay alive:
+
+- the Flask server must stay running
+- LM Studio must stay running
+- Twilio webhooks must reach your server
+
+If your computer turns off, ARIA turns off too.

@@ -1,9 +1,10 @@
 from flask import Flask, request, jsonify, render_template
 from flask_cors import CORS
-import openai
 import os
 from dotenv import load_dotenv
 import json
+import requests
+import openai
 
 # Load environment variables
 load_dotenv()
@@ -11,8 +12,10 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)
 
-# Initialize OpenAI client
-openai.api_key = os.getenv('OPENAI_API_KEY')
+# Use Ollama (free local AI) instead of OpenAI
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3")
+openai_api_key = os.getenv('OPENAI_API_KEY', '')
 
 # Global state
 current_mode = "PHONE_MODE"
@@ -121,7 +124,7 @@ if __name__ == '__main__':
         print(f"Warning: Missing environment variables: {', '.join(missing_vars)}")
         print("Please check your .env file.")
     
-    print(f"ARIA Server starting on http://localhost:5000")
+    print(f"ARIA Server starting on http://localhost:3000")
     print(f"Current mode: {current_mode}")
     
     app.run(debug=True, host='0.0.0.0', port=5000)

@@ -1,85 +1,202 @@
 {% extends "base.html" %}
 
-{% block title %}ARIA Dashboard - Flask App{% endblock %}
+{% block title %}ARIA Personal Phone Agent{% endblock %}
 
 {% block content %}
-<div class="dashboard-grid">
-    <div class="terminal-panel">
+<div class="app-grid">
+    <section class="panel control-panel">
         <div class="panel-header">
-            <h3>SYSTEM LOG</h3>
-            <div class="log-controls">
-                <button class="btn-clear" onclick="clearLog()">Clear</button>
-                <button class="btn-save" onclick="saveLog()">Save</button>
-            </div>
+            <h3>Agent Control</h3>
+            <span class="panel-badge" id="agent-state-chip">OFF</span>
         </div>
-        <div class="terminal-window" id="terminal-log">
-            <div class="log-entry system">
-                <span class="timestamp">[Connecting...]</span>
-                <span class="message">Establishing connection to Flask backend</span>
-            </div>
-        </div>
-    </div>
+        <div class="panel-body stack">
+            <label class="toggle-row">
+                <span>Enable AI phone agent</span>
+                <input type="checkbox" id="agent-enabled">
+            </label>
 
-    <div class="controls-panel">
-        <div class="panel-header">
-            <h3>COMMAND INTERFACE</h3>
-        </div>
-        <div class="command-input">
-            <input type="text" id="command-input" placeholder="Type your command..." autocomplete="off">
-            <button class="send-btn" onclick="sendCommand()">SEND</button>
-        </div>
-        <div class="voice-controls">
-            <button class="voice-btn" id="voice-btn" onclick="toggleVoiceInput()">
-                <span class="mic-icon">🎤</span>
-                <span class="mic-text">Voice Input</span>
-            </button>
-            <button class="mode-btn" onclick="toggleMode()">
-                <span class="mode-icon">🤖</span>
-                <span class="mode-text-btn">Switch to Agent Mode</span>
-            </button>
-        </div>
-    </div>
+            <div class="form-grid">
+                <label>
+                    <span>Your name</span>
+                    <input id="user-name" type="text" placeholder="Mohammed">
+                </label>
+                <label>
+                    <span>Agent name</span>
+                    <input id="agent-name" type="text" placeholder="ARIA">
+                </label>
+                <label>
+                    <span>Your phone</span>
+                    <input id="owner-phone" type="text" placeholder="+1...">
+                </label>
+                <label>
+                    <span>Twilio voice</span>
+                    <input id="twilio-voice" type="text" placeholder="alice">
+                </label>
+                <label class="full">
+                    <span>Public base URL</span>
+                    <input id="public-base-url" type="text" placeholder="https://your-public-url">
+                </label>
+                <label class="full">
+                    <span>LM Studio URL</span>
+                    <input id="lm-studio-url" type="text" placeholder="http://127.0.0.1:1234/v1/chat/completions">
+                </label>
+                <label>
+                    <span>LM Studio model</span>
+                    <input id="lm-studio-model" type="text" placeholder="qwen2.5">
+                </label>
+                <label>
+                    <span>Mode</span>
+                    <input id="mode" type="text" placeholder="PHONE_MODE">
+                </label>
+            </div>
 
-    <div class="status-panel">
-        <div class="panel-header">
-            <h3>SYSTEM STATUS</h3>
-        </div>
-        <div class="status-grid">
-            <div class="status-item">
-                <span class="status-label">Backend Status</span>
-                <span class="status-value" id="backend-status">Checking...</span>
+            <div class="checkbox-grid">
+                <label><input type="checkbox" id="block-unknown-callers"> Block unknown callers</label>
+                <label><input type="checkbox" id="block-unknown-sms"> Block unknown messages</label>
+                <label><input type="checkbox" id="auto-reply-sms"> Auto reply to SMS</label>
+                <label><input type="checkbox" id="save-recordings"> Save call recordings</label>
             </div>
-            <div class="status-item">
-                <span class="status-label">AI Response Time</span>
-                <span class="status-value" id="response-time">-- ms</span>
-            </div>
-            <div class="status-item">
-                <span class="status-label">Memory Usage</span>
-                <span class="status-value" id="memory-usage">--%</span>
-            </div>
-            <div class="status-item">
-                <span class="status-label">Last Action</span>
-                <span class="status-value" id="last-action">System Ready</span>
-            </div>
-        </div>
-    </div>
 
-    <div class="actions-panel">
+            <div class="button-row">
+                <button class="primary-btn" onclick="saveSettings()">Save Settings</button>
+                <button class="secondary-btn" onclick="toggleAgent()">Turn On/Off</button>
+                <button class="secondary-btn" onclick="refreshDashboard()">Refresh</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel status-panel-card">
         <div class="panel-header">
-            <h3>QUICK ACTIONS</h3>
+            <h3>System Status</h3>
         </div>
-        <div class="quick-actions">
-            <button class="action-btn" onclick="quickAction('check messages')">Check Messages</button>
-            <button class="action-btn" onclick="quickAction('open calendar')">Open Calendar</button>
-            <button class="action-btn" onclick="quickAction('send text')">Send Text</button>
-            <button class="action-btn" onclick="quickAction('set reminder')">Set Reminder</button>
-            <button class="action-btn" onclick="quickAction('start routine')">Start Routine</button>
-            <button class="action-btn" onclick="quickAction('ghost mode')">Enable Ghost Mode</button>
+        <div class="panel-body stat-grid">
+            <div class="stat-card">
+                <span class="stat-label">Backend</span>
+                <strong id="backend-status">Checking</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">LM Studio</span>
+                <strong id="lm-status">Unknown</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Twilio</span>
+                <strong id="twilio-status">Unknown</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Calls</span>
+                <strong id="calls-total">0</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Messages</span>
+                <strong id="messages-total">0</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Blocked</span>
+                <strong id="blocked-total">0</strong>
+            </div>
         </div>
-    </div>
+    </section>
+
+    <section class="panel command-panel">
+        <div class="panel-header">
+            <h3>Test The Agent</h3>
+        </div>
+        <div class="panel-body stack">
+            <div class="command-row">
+                <select id="test-type">
+                    <option value="command">Dashboard command</option>
+                    <option value="call">Call screening</option>
+                    <option value="sms">Text message</option>
+                </select>
+                <input id="command-input" type="text" placeholder="Type what the caller or texter would say">
+                <button class="primary-btn" onclick="sendCommand()">Run Test</button>
+            </div>
+            <div class="button-row">
+                <button class="secondary-btn" onclick="quickAction('Turn on the AI agent')">Enable agent</button>
+                <button class="secondary-btn" onclick="quickAction('Turn off the AI agent')">Disable agent</button>
+                <button class="secondary-btn" onclick="quickAction('How would you answer an unknown caller?')">Test unknown call</button>
+                <button class="secondary-btn" onclick="toggleVoiceInput()" id="voice-btn">Voice input</button>
+            </div>
+            <div class="result-card" id="ai-result">
+                <div><strong>Reply:</strong> <span id="ai-reply">No test run yet.</span></div>
+                <div><strong>Action:</strong> <span id="ai-action">-</span></div>
+                <div><strong>Summary:</strong> <span id="ai-summary">-</span></div>
+                <div><strong>Provider:</strong> <span id="ai-provider">-</span></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel contact-panel">
+        <div class="panel-header">
+            <h3>Allowed Contacts</h3>
+        </div>
+        <div class="panel-body stack">
+            <div class="contact-form">
+                <input id="contact-name" type="text" placeholder="Name">
+                <input id="contact-phone" type="text" placeholder="+1 phone number">
+                <select id="contact-category">
+                    <option value="known">Known</option>
+                    <option value="family">Family</option>
+                    <option value="vip">VIP</option>
+                    <option value="blocked">Blocked</option>
+                </select>
+                <button class="primary-btn" onclick="addContact()">Add Contact</button>
+            </div>
+            <div class="list-box" id="contact-list"></div>
+        </div>
+    </section>
+
+    <section class="panel calls-panel">
+        <div class="panel-header">
+            <h3>Call History</h3>
+        </div>
+        <div class="panel-body list-box" id="call-list"></div>
+    </section>
+
+    <section class="panel messages-panel">
+        <div class="panel-header">
+            <h3>Messages</h3>
+        </div>
+        <div class="panel-body list-box" id="message-list"></div>
+    </section>
+
+    <section class="panel log-panel">
+        <div class="panel-header">
+            <h3>Activity</h3>
+            <div class="button-row compact">
+                <button class="secondary-btn" onclick="clearLog()">Clear View</button>
+                <button class="secondary-btn" onclick="saveLog()">Export</button>
+            </div>
+        </div>
+        <div class="panel-body terminal-window" id="terminal-log"></div>
+    </section>
+
+    <section class="panel webhook-panel">
+        <div class="panel-header">
+            <h3>Twilio + LM Studio Setup</h3>
+        </div>
+        <div class="panel-body stack">
+            <div class="setup-block">
+                <strong>Voice webhook</strong>
+                <code id="webhook-call">(set Public base URL first)</code>
+            </div>
+            <div class="setup-block">
+                <strong>SMS webhook</strong>
+                <code id="webhook-sms">(set Public base URL first)</code>
+            </div>
+            <div class="setup-block">
+                <strong>Call status webhook</strong>
+                <code id="webhook-status">(set Public base URL first)</code>
+            </div>
+            <div class="setup-note">
+                Run LM Studio with a loaded model and enable the local server on port <strong>1234</strong>.
+                Then point Twilio webhooks to the public URL of this Flask app.
+            </div>
+        </div>
+    </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='script.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% endblock %}

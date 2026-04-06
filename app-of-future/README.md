@@ -1,6 +1,33 @@
 # ARIA - Adaptive Remote Intelligence Agent
 
-A comprehensive **AI phone agent** that handles calls, messages, and phone functions using OpenAI GPT-4o, Twilio, and phone automation.
+A personal **AI phone agent** that screens calls, handles texts, logs conversations, and runs from the Flask dashboard in `flask_app/main.py`.
+
+## Current Working Local App
+
+Use the Flask dashboard path, not the old Live Server docs page:
+
+```bash
+# from app-of-future/
+python flask_app/main.py
+```
+
+Then open:
+
+```text
+http://127.0.0.1:5000
+```
+
+For the iPhone-friendly page, use:
+
+```text
+http://127.0.0.1:5000/iphone
+```
+
+LM Studio should be running locally on:
+
+```text
+http://127.0.0.1:1234
+```
 
 ## What Can ARIA Do?
 
@@ -22,16 +49,12 @@ A comprehensive **AI phone agent** that handles calls, messages, and phone funct
 ### 2. Run Locally
 
 ```bash
-# Windows
-setup.bat
-
-# Or manually
 python -m venv venv
 venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r flask_app/requirements.txt
 copy .env.example .env
-# Edit .env with your API keys
-python server.py
+# Edit .env with LM Studio + Twilio values
+python flask_app/main.py
 ```
 
 ### 3. Configure Twilio
@@ -43,12 +66,12 @@ python server.py
 
 ### 4. Open Dashboard
 
-Visit http://localhost:5000
+Visit http://127.0.0.1:5000
 
 ## Deployment Options
 
 ### Option A: Local (for testing)
-- Run `python server.py`
+- Run `python flask_app/main.py`
 - Use ngrok to expose to internet
 - Configure Twilio webhooks to ngrok URL
 

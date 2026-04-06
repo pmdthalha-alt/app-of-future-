@@ -1,4 +1,4 @@
-tooks #!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 Tasker Profile Setup Script for ARIA
 This script helps set up Tasker profiles for Android phone automation.

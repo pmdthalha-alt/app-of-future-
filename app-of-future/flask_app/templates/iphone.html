@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}ARIA for iPhone{% endblock %}
+{% block subtitle %}iPhone Companion{% endblock %}
+
+{% block content %}
+<div class="iphone-shell">
+    <section class="iphone-card hero-card">
+        <div class="hero-top">
+            <div>
+                <p class="hero-kicker">iPhone Control</p>
+                <h2>ARIA Mobile</h2>
+            </div>
+            <span class="panel-badge" id="iphone-agent-chip">OFF</span>
+        </div>
+        <p class="hero-copy">
+            Turn your AI phone agent on and off, test commands, and check the latest calls and texts from Safari on your iPhone.
+        </p>
+        <label class="toggle-row hero-toggle">
+            <span>Agent enabled</span>
+            <input type="checkbox" id="iphone-agent-enabled">
+        </label>
+        <div class="iphone-actions">
+            <button class="primary-btn" onclick="toggleIphoneAgent()">Apply</button>
+            <button class="secondary-btn" onclick="refreshIphoneView()">Refresh</button>
+        </div>
+    </section>
+
+    <section class="iphone-card">
+        <h3>Quick Actions</h3>
+        <div class="iphone-actions grid">
+            <button class="secondary-btn" onclick="iphoneQuick('Turn on the AI agent')">Turn On</button>
+            <button class="secondary-btn" onclick="iphoneQuick('Turn off the AI agent')">Turn Off</button>
+            <button class="secondary-btn" onclick="iphoneQuick('Give me a summary of the latest calls and texts')">Summary</button>
+            <button class="secondary-btn" onclick="startIphoneVoice()">Speak</button>
+        </div>
+    </section>
+
+    <section class="iphone-card">
+        <h3>Ask ARIA</h3>
+        <div class="iphone-command">
+            <textarea id="iphone-command-input" rows="3" placeholder="Example: Turn on the AI agent and block unknown callers"></textarea>
+            <button class="primary-btn" onclick="sendIphoneCommand()">Send</button>
+        </div>
+        <div class="result-card">
+            <div><strong>Reply:</strong> <span id="iphone-reply">No command sent yet.</span></div>
+            <div><strong>Action:</strong> <span id="iphone-action">-</span></div>
+            <div><strong>Summary:</strong> <span id="iphone-summary">-</span></div>
+        </div>
+    </section>
+
+    <section class="iphone-card">
+        <h3>Shortcut Summary</h3>
+        <p id="iphone-status-summary" class="body-text">Loading current status...</p>
+    </section>
+
+    <section class="iphone-card">
+        <h3>Recent Calls</h3>
+        <div id="iphone-calls" class="iphone-list"></div>
+    </section>
+
+    <section class="iphone-card">
+        <h3>Recent Messages</h3>
+        <div id="iphone-messages" class="iphone-list"></div>
+    </section>
+
+    <section class="iphone-card">
+        <h3>Use With Shortcuts</h3>
+        <div class="setup-block">
+            <strong>Status URL</strong>
+            <code id="iphone-shortcut-status">/api/shortcut/status</code>
+        </div>
+        <div class="setup-block">
+            <strong>Toggle URL</strong>
+            <code id="iphone-shortcut-toggle">/api/shortcut/toggle</code>
+        </div>
+        <div class="setup-block">
+            <strong>Command URL</strong>
+            <code id="iphone-shortcut-command">/api/shortcut/command</code>
+        </div>
+        <p class="setup-note">
+            Add this page to your iPhone home screen from Safari, or use the three Shortcut endpoints above with “Get Contents of URL”.
+        </p>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/iphone.js') }}"></script>
+{% endblock %}

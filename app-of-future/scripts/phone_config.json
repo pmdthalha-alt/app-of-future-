@@ -1,17 +1,17 @@
 {
-  "base_url": "http://localhost:5000",
+  "base_url": "http://localhost:3000",
   "platform": "android",
   "api_key": "",
   "tasker_profile": {
     "enabled": true,
     "profile_name": "ARIA_Control",
-    "webhook_url": "http://localhost:5000/webhook",
+    "webhook_url": "http://localhost:3000/webhook",
     "timeout": 10000
   },
   "ios_shortcuts": {
     "enabled": true,
     "shortcut_name": "ARIA_Control",
-    "webhook_url": "http://localhost:5000/webhook",
+    "webhook_url": "http://localhost:3000/webhook",
     "timeout": 10000
   },
   "phone_settings": {

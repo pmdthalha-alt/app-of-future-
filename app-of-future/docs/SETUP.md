@@ -87,7 +87,7 @@ Use the ngrok URL in Twilio webhook configuration.
 1. Call your Twilio number
 2. ARIA should answer and greet you
 3. Speak and see the AI respond
-4. Check dashboard at http://localhost:5000
+4. Check dashboard at http://localhost:3000
 
 ## Emergency Testing
 
