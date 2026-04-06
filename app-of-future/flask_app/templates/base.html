@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#171a21">
+    <meta name="theme-color" content="#121212">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>{% block title %}ARIA - Adaptive Remote Intelligence Agent{% endblock %}</title>
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>{% block title %}ARIA{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
     {% block head %}{% endblock %}
@@ -15,17 +16,17 @@
     <div class="container">
         <header class="header">
             <div class="logo">
-                <h1>{% block logo %}ARIA{% endblock %}</h1>
-                <span class="subtitle">{% block subtitle %}Adaptive Remote Intelligence Agent{% endblock %}</span>
+                <h1><i class="fas fa-brain"></i> {% block logo %}ARIA{% endblock %}</h1>
+                <span class="subtitle">{% block subtitle %}Your private AI phone assistant{% endblock %}</span>
             </div>
             <div class="status-panel">
                 <div class="mode-indicator">
-                    <span class="status-dot" id="status-dot"></span>
-                    <span class="mode-text" id="mode-text">PHONE MODE</span>
+                    <span class="status-dot off" id="status-dot"></span>
+                    <span class="mode-text" id="mode-text">LOADING</span>
                 </div>
                 <div class="connection-status">
-                    <span class="conn-dot" id="conn-dot"></span>
-                    <span class="conn-text" id="conn-text">CONNECTING...</span>
+                    <i class="fas fa-link" style="color: var(--accent-blue); margin-right: 5px;"></i>
+                    <span class="conn-text" id="conn-text">SYNCING</span>
                 </div>
             </div>
         </header>
@@ -36,13 +37,12 @@
 
         <footer class="footer">
             <div class="footer-info">
-                <span class="version">{% block version %}Flask v1.0.0{% endblock %}</span>
-                <span class="copyright">{% block copyright %}© 2024 ARIA Project{% endblock %}</span>
+                <span class="version">{% block version %}Local Personal Build{% endblock %}</span>
+                <span class="copyright">{% block copyright %}Copyright 2026 ARIA Project{% endblock %}</span>
             </div>
         </footer>
     </div>
 
-    <!-- Audio element for voice responses -->
     <audio id="audio-player" controls style="display: none;"></audio>
 
     {% block scripts %}{% endblock %}

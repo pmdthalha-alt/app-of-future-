@@ -1,0 +1,88 @@
+═══════════════════════════════════════════════════════════════
+  ARIA PERSONAL PHONE AGENT - HOW TO RUN
+═══════════════════════════════════════════════════════════════
+
+⚠️  IMPORTANT: You MUST run main.py, NOT app.py!
+
+app.py is an old incomplete version.
+main.py has ALL the working API endpoints and features.
+
+═══════════════════════════════════════════════════════════════
+  STEP 1: Start the Flask Server
+═══════════════════════════════════════════════════════════════
+
+Open a terminal/command prompt and run:
+
+    cd flask_app
+    python main.py
+
+You should see:
+    ═══════════════════════════════════════════════════════════
+    ARIA Personal Phone Agent
+    Dashboard: http://127.0.0.1:5000
+    Twilio voice webhook: /incoming-call
+    Twilio sms webhook: /incoming-sms
+    ═══════════════════════════════════════════════════════════
+
+═══════════════════════════════════════════════════════════════
+  STEP 2: Open the Dashboard
+═══════════════════════════════════════════════════════════════
+
+Open your web browser and go to:
+
+    http://127.0.0.1:5000
+
+All buttons and features will now work!
+
+═══════════════════════════════════════════════════════════════
+  WHAT WORKS NOW
+═══════════════════════════════════════════════════════════════
+
+✓ Turn Agent On/Off - Toggle the AI agent
+✓ Save Settings - All settings are saved to database
+✓ Test AI - Send test commands and see AI responses
+✓ Manage Contacts - Add, view, delete contacts
+✓ View Calls - See recent call history
+✓ View Messages - See recent text messages
+✓ Activity Log - View all system events
+✓ Export Log - Download activity log as file
+✓ Voice Input - Use speech-to-text (if browser supports)
+✓ Quick Actions - One-click common commands
+✓ iPhone View - Mobile-optimized interface at /iphone
+
+═══════════════════════════════════════════════════════════════
+  AI CONFIGURATION
+═══════════════════════════════════════════════════════════════
+
+The AI will try these in order:
+1. LM Studio (local, free) - Set LM_STUDIO_URL in .env
+2. Ollama (local, free) - Set OLLAMA_URL in .env  
+3. OpenAI (paid) - Set OPENAI_API_KEY in .env
+
+If none are configured, it uses built-in rules (no AI).
+
+═══════════════════════════════════════════════════════════════
+  TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════
+
+Problem: "Can't reach page" or buttons don't work
+Solution: Make sure you ran "python main.py" and see the 
+         startup message before opening the browser.
+
+Problem: AI doesn't respond intelligently
+Solution: Configure LM Studio or Ollama for local AI, or
+         add your OpenAI API key to .env file.
+
+Problem: Settings don't save
+Solution: Check that the database file can be created in
+         the data/ folder. The app creates aria_main.db.
+
+═══════════════════════════════════════════════════════════════
+  QUICK START COMMAND
+═══════════════════════════════════════════════════════════════
+
+    cd app-of-future/flask_app && python main.py
+
+Then open: http://127.0.0.1:5000
+
+═══════════════════════════════════════════════════════════════

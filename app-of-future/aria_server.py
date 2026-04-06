@@ -242,6 +242,63 @@ def settings():
     return jsonify(USER_PROFILE)
 
 # Twilio webhook endpoints
+@app.route('/incoming-sms', methods=['POST'])
+def incoming_sms():
+    global current_call_id
+    
+    try:
+        caller = request.form.get('From', 'Unknown')
+        message_body = request.form.get('Body', '')
+        message_sid = request.form.get('MessageSid', 'unknown')
+        
+        logger.info(f"Incoming SMS from {caller}: {message_body}")
+        
+        # Initialize message log (treat SMS as mini-call)
+        message_entry = {
+            "call_id": message_sid,
+            "caller": caller,
+            "type": "sms",
+            "start_time": datetime.now().isoformat(),
+            "transcript": message_body,
+            "ai_responses": [],
+            "is_emergency": False
+        }
+        call_log.append(message_entry)
+        
+        # Get AI response for SMS
+        ai_result = get_ai_response(f"SMS from {caller}: {message_body}")
+        
+        # Update log
+        message_entry["ai_responses"].append({
+            "timestamp": datetime.now().isoformat(),
+            "sms_text": message_body,
+            "ai_reply": ai_result.get("reply", "")
+        })
+        
+        if ai_result.get("is_emergency"):
+            message_entry["is_emergency"] = True
+            send_emergency_sms(caller, message_body, ai_result.get("reply", ""))
+        
+        # Auto-reply if not emergency/blocked
+        reply_text = ai_result.get("reply", "")
+        should_reply = True  # TODO: check settings/blocklist
+        
+        if should_reply and reply_text:
+            client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+            message = client.messages.create(
+                body=reply_text[:160],  # SMS limit
+                from_=TWILIO_PHONE_NUMBER,
+                to=caller
+            )
+            logger.info(f"SMS reply sent: {message.sid}")
+            message_entry["reply_sent"] = message.sid
+        
+        return Response('OK', mimetype='text/plain', status=200)
+        
+    except Exception as e:
+        logger.error(f"SMS handling error: {e}")
+        return Response('Error', status=500)
+
 @app.route('/incoming-call', methods=['POST'])
 def incoming_call():
     global current_call_id
@@ -371,6 +428,27 @@ def call_status():
     
     return Response('', status=200)
 
+@app.route('/shutdown', methods=['POST'])
+def shutdown():
+    \"\"\"Graceful shutdown endpoint for stop button\"\"\"
+    try:
+        logger.info('Shutdown requested via API')
+        
+        # Send final status if active
+        if call_log and any(c.get('end_time') is None for c in call_log):
+            active_summary = 'Shutting down ARIA. Active calls:\\n' + '\\n'.join(
+                [f'{c[\"caller\"]}: {c.get(\"transcript\", \"ongoing\")}' for c in call_log if c.get('end_time') is None]
+            )
+            send_notification(active_summary)
+        
+        return jsonify({'status': 'shutting down'})
+    except Exception as e:
+        logger.error(f'Shutdown error: {e}')
+        return jsonify({'error': str(e)}), 500
+    finally:
+        import sys
+        sys.exit(0)
+
 @app.route('/make-call', methods=['POST'])
 def make_call():
     if not TWILIO_ACCOUNT_SID or not TWILIO_AUTH_TOKEN:
@@ -408,6 +486,7 @@ if __name__ == '__main__':
     print("  /api/test-ai - Test AI response")
     print("  /api/settings - User settings")
     print("  /api/make-call - Make outgoing call")
+    print("  /incoming-sms - Twilio SMS webhook")
     print("=" * 50)
     
     app.run(debug=True, host='0.0.0.0', port=5000)

@@ -3,337 +3,515 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ARIA - Adaptive Remote Intelligence Agent</title>
+    <meta name="theme-color" content="#667eea">
+    <title>ARIA Launcher</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%23667eea'/%3E%3Cstop offset='100%25' style='stop-color:%23f093fb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='45' fill='url(%23g)'/%3E%3Ctext x='50' y='62' font-family='Arial' font-size='40' font-weight='bold' fill='white' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
     <style>
         :root {
-            --primary-color: #007bff;
-            --secondary-color: #6c757d;
-            --bg-color: #f8f9fa;
-            --text-color: #333;
-            --card-bg: #ffffff;
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            --primary-solid: #667eea;
+            --bg-primary: #0f0f23;
+            --bg-secondary: #1a1a2e;
+            --bg-card: rgba(26, 26, 46, 0.85);
+            --bg-glass: rgba(255, 255, 255, 0.05);
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b8;
+            --text-muted: #6b6b8d;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(102, 126, 234, 0.3);
+            --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+            --shadow-glow: 0 0 20px rgba(102, 126, 234, 0.15);
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 24px;
+            --radius-full: 9999px;
+            --transition: all 0.3s ease;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            margin: 0;
-            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
             line-height: 1.6;
+            min-height: 100vh;
+            overflow-x: hidden;
         }
 
-        header {
-            background: linear-gradient(135deg, var(--primary-color), #0056b3);
-            color: white;
-            padding: 2rem 0;
-            text-align: center;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(ellipse at 20% 50%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(240, 147, 251, 0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(0, 210, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
         }
 
-        .container {
-            max-width: 1200px;
+        .page {
+            width: min(1160px, calc(100% - 48px));
             margin: 0 auto;
-            padding: 2rem;
+            padding: 48px 0 40px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Hero Section */
+        .hero {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-lg), var(--shadow-glow);
+            padding: 48px;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 40px;
+            margin-bottom: 32px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--primary-gradient);
+        }
+
+        .eyebrow {
+            display: inline-block;
+            margin: 0 0 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--primary-solid);
         }
 
         h1 {
-            margin: 0;
-            font-size: 2.5rem;
-            font-weight: 700;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            margin: 0 0 16px;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
         }
 
-        .subtitle {
-            font-size: 1.2rem;
-            opacity: 0.9;
-            margin-top: 0.5rem;
+        p {
+            color: var(--text-secondary);
+            line-height: 1.7;
+            font-size: 1.05rem;
         }
 
-        .card-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 2rem;
-            margin-top: 3rem;
+        .hero-copy p {
+            max-width: 58ch;
+            margin-bottom: 24px;
         }
 
-        .launch-notice {
-            background: linear-gradient(135deg, #fff7d6, #ffe9a8);
-            border: 1px solid #f0cf6a;
-            border-radius: 12px;
-            color: #4a3a00;
-            padding: 1.25rem;
-            margin-top: 2rem;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
-        }
-
-        .launch-notice h2 {
-            margin: 0 0 0.5rem 0;
-            font-size: 1.25rem;
-        }
-
-        .launch-actions {
+        /* Buttons */
+        .actions {
             display: flex;
+            gap: 14px;
             flex-wrap: wrap;
-            gap: 1rem;
-            margin-top: 1rem;
-        }
-
-        .card {
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 2rem;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-
-        .card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
-        }
-
-        .card h3 {
-            color: var(--primary-color);
-            margin-top: 0;
-            font-size: 1.5rem;
-        }
-
-        .card p {
-            color: #666;
-        }
-
-        .feature-list {
-            list-style: none;
-            padding: 0;
-        }
-
-        .feature-list li {
-            padding: 0.5rem 0;
-            border-bottom: 1px solid #eee;
-            display: flex;
-            align-items: center;
-        }
-
-        .feature-list li:last-child {
-            border-bottom: none;
-        }
-
-        .feature-list li::before {
-            content: "✓";
-            color: var(--primary-color);
-            font-weight: bold;
-            margin-right: 1rem;
+            margin-top: 24px;
         }
 
         .btn {
-            display: inline-block;
-            background-color: var(--primary-color);
-            color: white;
-            padding: 0.75rem 1.5rem;
-            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 28px;
+            border-radius: var(--radius-full);
             text-decoration: none;
             font-weight: 600;
-            transition: background-color 0.3s ease;
-            margin-top: 1rem;
+            font-size: 1rem;
+            transition: var(--transition);
+            border: none;
+            cursor: pointer;
         }
 
-        .btn:hover {
-            background-color: #0056b3;
+        .btn-primary {
+            background: var(--primary-gradient);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
         }
 
         .btn-secondary {
-            background-color: var(--secondary-color);
+            background: var(--bg-glass);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(8px);
         }
 
         .btn-secondary:hover {
-            background-color: #545b62;
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--border-glow);
+            transform: translateY(-1px);
         }
 
-        .status-indicator {
-            display: inline-block;
-            width: 10px;
-            height: 10px;
-            background-color: #28a745;
-            border-radius: 50%;
-            margin-right: 0.5rem;
+        /* Hero Panel */
+        .hero-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
         }
 
-        .code-block {
-            background-color: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 6px;
-            padding: 1rem;
-            font-family: 'Courier New', monospace;
+        .status-card,
+        .warning-card {
+            padding: 20px 24px;
+            border-radius: var(--radius-lg);
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-color);
+        }
+
+        .status-card strong,
+        .warning-card strong {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-card p,
+        .warning-card p {
+            margin: 0;
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+        }
+
+        .warning-card {
+            border-left: 3px solid #f59e0b;
+        }
+
+        /* Card Grid */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 24px;
+            margin-top: 32px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 28px;
+            box-shadow: var(--shadow-md);
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--primary-gradient);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg), var(--shadow-glow);
+        }
+
+        .card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .card h2 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            margin: 0 0 12px;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            margin: 0 0 16px;
+            font-size: 0.95rem;
+        }
+
+        .list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .list li {
+            padding: 8px 0;
+            color: var(--text-secondary);
             font-size: 0.9rem;
-            overflow-x: auto;
-            margin: 1rem 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
         }
 
+        .list li::before {
+            content: '✓';
+            color: var(--primary-solid);
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        /* Tip Box */
+        .tip {
+            margin-top: 24px;
+            padding: 18px 20px;
+            border-radius: var(--radius-lg);
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-left: 3px solid #3b82f6;
+        }
+
+        .tip p {
+            margin: 0;
+            font-size: 0.9rem;
+        }
+
+        code {
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(0, 210, 255, 0.1);
+            font-family: 'JetBrains Mono', 'Consolas', monospace;
+            color: #00d2ff;
+            font-size: 0.85em;
+        }
+
+        /* Footer */
         footer {
+            margin-top: 48px;
             text-align: center;
-            padding: 2rem;
-            color: #666;
-            border-top: 1px solid #eee;
-            margin-top: 3rem;
+            padding: 24px 0;
+            border-top: 1px solid var(--border-color);
         }
 
-        @media (max-width: 768px) {
-            .container {
-                padding: 1rem;
+        footer p {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin: 0;
+        }
+
+        /* Responsive */
+        @media (max-width: 980px) {
+            .hero {
+                grid-template-columns: 1fr;
+                padding: 32px;
             }
-            
-            h1 {
-                font-size: 2rem;
-            }
-            
+
             .card-grid {
                 grid-template-columns: 1fr;
             }
+
+            .page {
+                padding: 24px 0 32px;
+            }
         }
+
+        @media (max-width: 640px) {
+            .page {
+                width: min(100%, calc(100% - 32px));
+            }
+
+            .hero {
+                padding: 24px;
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .card {
+                padding: 20px;
+            }
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero {
+            animation: fadeInUp 0.6s ease-out;
+        }
+
+        .card:nth-child(1) { animation: fadeInUp 0.6s ease-out 0.1s both; }
+        .card:nth-child(2) { animation: fadeInUp 0.6s ease-out 0.2s both; }
+        .card:nth-child(3) { animation: fadeInUp 0.6s ease-out 0.3s both; }
     </style>
 </head>
 <body>
-    <header>
-        <div class="container">
-            <h1>ARIA</h1>
-            <p class="subtitle">Adaptive Remote Intelligence Agent</p>
-            <p>Your personal AI phone agent for complete device control</p>
-        </div>
-    </header>
-
-    <div class="container">
-        <div class="launch-notice">
-            <h2>Use the main.py dashboard, not Live Server</h2>
-            <p>
-                This page is the documentation launcher. If a button opens raw text like
-                <code>docs/iOS_SETUP.md</code>, that part is working as designed.
-                The interactive ARIA app runs from <code>flask_app/main.py</code> at
-                <strong>http://127.0.0.1:5000</strong>, not from Live Server.
-            </p>
-            <div class="launch-actions">
-                <a href="http://127.0.0.1:5000/" class="btn">Open main.py Dashboard</a>
-                <a href="http://127.0.0.1:5000/iphone" class="btn btn-secondary">Open iPhone Page</a>
-                <a href="docs/QUICK_START.md" class="btn btn-secondary">Open Quick Start</a>
-            </div>
-        </div>
-
-        <div class="card-grid">
-            <div class="card">
-                <h3>🚀 Quick Start</h3>
-                <p>Get ARIA up and running in just 5 minutes!</p>
-                <ul class="feature-list">
-                    <li>Copy system prompt to your AI tool</li>
-                    <li>Customize your profile settings</li>
-                    <li>Set up platform-specific automation</li>
-                    <li>Start using voice commands</li>
-                </ul>
-                <a href="docs/QUICK_START.md" class="btn">Get Started</a>
-            </div>
-
-            <div class="card">
-                <h3>🤖 AI Integration</h3>
-                <p>Works with all major AI platforms</p>
-                <ul class="feature-list">
-                    <li>Claude (best for memory)</li>
-                    <li>GPT-4 (complex automation)</li>
-                    <li>Gemini (Google ecosystem)</li>
-                    <li>System prompt ready</li>
-                </ul>
-                <a href="ARIA_System_Prompt.txt" class="btn">View System Prompt</a>
-            </div>
-
-            <div class="card">
-                <h3>📱 Platform Support</h3>
-                <p>Complete setup guides for both platforms</p>
-                <ul class="feature-list">
-                    <li>Android with Tasker</li>
-                    <li>iOS with Shortcuts</li>
-                    <li>HTTP API integration</li>
-                    <li>Custom automation scripts</li>
-                </ul>
-                <a href="docs/ANDROID_SETUP.md" class="btn">Android Setup</a>
-                <a href="docs/iOS_SETUP.md" class="btn btn-secondary" style="margin-left: 1rem;">iOS Setup</a>
-            </div>
-
-            <div class="card">
-                <h3>🛡️ Privacy & Security</h3>
-                <p>Your data, your control</p>
-                <ul class="feature-list">
-                    <li>Never access banking without confirmation</li>
-                    <li>Never share location data</li>
-                    <li>Respect private conversations</li>
-                    <li>Always log actions</li>
-                </ul>
-                <span class="status-indicator"></span>
-                <strong>Privacy First</strong>
-            </div>
-
-            <div class="card">
-                <h3>🔧 Features</h3>
-                <p>Comprehensive phone management</p>
-                <ul class="feature-list">
-                    <li>Smart message screening</li>
-                    <li>Call handling & voicemail</li>
-                    <li>App automation & routines</li>
-                    <li>Priority notification filtering</li>
-                    <li>Ghost mode for focus</li>
-                </ul>
-                <div class="code-block">
-# Example Commands:
-"ARIA, switch to Agent Mode"
-"ARIA, check my messages"
-"ARIA, open calendar"
-"ARIA, start morning routine"
+    <div class="page">
+        <section class="hero">
+            <div class="hero-copy">
+                <p class="eyebrow">ARIA Launcher</p>
+                <h1>Your personal AI phone workspace</h1>
+                <p>
+                    This page is the front door for your project. Use it to open the real ARIA app, not the raw template files.
+                </p>
+                <div class="actions">
+                    <a class="btn btn-primary" href="http://127.0.0.1:5000/">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                        Open Dashboard
+                    </a>
+                    <a class="btn btn-secondary" href="http://127.0.0.1:5000/iphone">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                        </svg>
+                        Open iPhone View
+                    </a>
+                    <a class="btn btn-secondary" href="docs/QUICK_START.md">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                            <polyline points="10 9 9 9 8 9"></polyline>
+                        </svg>
+                        Quick Start
+                    </a>
+                </div>
+                <div class="tip">
+                    <p>⚠️ <strong>Important:</strong> Do not open <code>flask_app/templates/index.html</code> in Live Server.
+                    That shows raw template code. The real interface only works through Flask at <code>http://127.0.0.1:5000</code>.</p>
                 </div>
             </div>
 
-            <div class="card">
-                <h3>📊 System Status</h3>
-                <p>Project components ready</p>
-                <ul class="feature-list">
-                    <li><span class="status-indicator"></span> System prompt: Ready</li>
-                    <li><span class="status-indicator"></span> Documentation: Complete</li>
-                    <li><span class="status-indicator"></span> Setup scripts: Available</li>
-                    <li><span class="status-indicator"></span> Platform guides: Detailed</li>
+            <div class="hero-panel">
+                <div class="status-card">
+                    <strong>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px; vertical-align: middle;">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                        Correct way to open ARIA
+                    </strong>
+                    <p>Start <code>python flask_app\main.py</code> and then open <code>http://127.0.0.1:5000</code>.</p>
+                </div>
+                <div class="warning-card">
+                    <strong>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px; vertical-align: middle;">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        Why your old screen looked broken
+                    </strong>
+                    <p>Live Server can show HTML files, but it cannot render Flask template tags like <code>{% extends "base.html" %}</code>.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="card-grid">
+            <article class="card">
+                <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px; vertical-align: middle; color: var(--primary-solid);">
+                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                    </svg>
+                    Main Dashboard
+                </h2>
+                <p>The main control screen for your personal AI phone assistant.</p>
+                <ul class="list">
+                    <li>Turn the agent on or off</li>
+                    <li>Connect LM Studio</li>
+                    <li>Test how ARIA responds</li>
+                    <li>Review calls, texts, and logs</li>
                 </ul>
-                <p><strong>Next Steps:</strong> Customize your profile and choose your platform</p>
-            </div>
-        </div>
+            </article>
 
-        <div style="margin-top: 3rem; text-align: center;">
-            <h3>📁 Project Structure</h3>
-            <div class="code-block">
-app-of-future/
-├── ARIA_System_Prompt.txt     # Core AI system prompt
-├── README.md                  # Main documentation
-├── LICENSE                    # MIT License
-├── docs/                      # Detailed setup guides
-│   ├── ANDROID_SETUP.md       # Android + Tasker setup
-│   ├── iOS_SETUP.md          # iOS + Shortcuts setup
-│   └── QUICK_START.md        # 5-minute setup guide
-└── scripts/                   # Setup automation scripts
-    ├── setup_android_tasker.bat
-    ├── setup_ios_shortcuts.bat
-    └── customize_profile.bat
-            </div>
-        </div>
+            <article class="card">
+                <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px; vertical-align: middle; color: var(--primary-solid);">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                    iPhone View
+                </h2>
+                <p>A cleaner mobile page made for Safari and Home Screen use.</p>
+                <ul class="list">
+                    <li>Quick actions</li>
+                    <li>Short command box</li>
+                    <li>Recent calls and messages</li>
+                    <li>Shortcut-ready links</li>
+                </ul>
+            </article>
+
+            <article class="card">
+                <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px; vertical-align: middle; color: var(--primary-solid);">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    Setup Notes
+                </h2>
+                <p>You can keep this personal and low-cost.</p>
+                <ul class="list">
+                    <li>LM Studio can be your local AI</li>
+                    <li>The app saves data locally</li>
+                    <li>Twilio can be added later for real phone lines</li>
+                    <li>The Flask app must stay running for ARIA to stay active</li>
+                </ul>
+            </article>
+        </section>
+
+        <footer>
+            <p>ARIA personal build — v2.0 Modern Edition</p>
+        </footer>
     </div>
-
-    <footer>
-        <div class="container">
-            <p>© 2024 ARIA Project | MIT License</p>
-            <p>Bridge the gap between AI capabilities and phone automation</p>
-        </div>
-    </footer>
-
-    <script>
-        // Simple status animation for the docs launcher
-        document.addEventListener('DOMContentLoaded', function() {
-            const statusIndicators = document.querySelectorAll('.status-indicator');
-            statusIndicators.forEach(indicator => {
-                setInterval(() => {
-                    indicator.style.opacity = Math.random() > 0.5 ? '1' : '0.3';
-                }, 2000);
-            });
-        });
-    </script>
 </body>
 </html>

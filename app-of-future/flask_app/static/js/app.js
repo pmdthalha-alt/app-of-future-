@@ -231,6 +231,17 @@ class AriaDashboard {
         }
     }
 
+    async stopAria() {
+        if (!confirm('🛑 Stop ARIA agent? Server will shutdown gracefully.')) return;
+        try {
+            await fetch('/shutdown', { method: 'POST' });
+            this.logLocal('action', 'ARIA stopped - page will reload');
+            setTimeout(() => location.reload(), 2000);
+        } catch (error) {
+            this.logLocal('error', 'Stop failed: ' + error.message);
+        }
+    }
+
     async addContact() {
         const payload = {
             name: document.getElementById('contact-name').value.trim(),
