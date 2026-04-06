@@ -1,0 +1,107 @@
+{
+  "base_url": "http://localhost:5000",
+  "platform": "android",
+  "api_key": "",
+  "tasker_profile": {
+    "enabled": true,
+    "profile_name": "ARIA_Control",
+    "webhook_url": "http://localhost:5000/webhook",
+    "timeout": 10000
+  },
+  "ios_shortcuts": {
+    "enabled": true,
+    "shortcut_name": "ARIA_Control",
+    "webhook_url": "http://localhost:5000/webhook",
+    "timeout": 10000
+  },
+  "phone_settings": {
+    "default_volume": 50,
+    "default_brightness": 70,
+    "auto_reply_enabled": false,
+    "do_not_disturb_enabled": false,
+    "screen_timeout": 30000
+  },
+  "security": {
+    "require_confirmation": true,
+    "allowed_apps": [
+      "com.whatsapp",
+      "com.facebook.orca",
+      "com.instagram.android",
+      "com.google.android.apps.messaging",
+      "com.android.chrome"
+    ],
+    "blocked_numbers": [],
+    "trusted_contacts": []
+  },
+  "routines": {
+    "morning_routine": {
+      "description": "Morning automation routine",
+      "actions": [
+        {
+          "action": "set_volume",
+          "params": {
+            "volume_level": 60,
+            "volume_type": "media"
+          }
+        },
+        {
+          "action": "set_brightness", 
+          "params": {
+            "brightness_level": 80
+          }
+        },
+        {
+          "action": "get_notifications"
+        }
+      ]
+    },
+    "night_routine": {
+      "description": "Night automation routine",
+      "actions": [
+        {
+          "action": "set_volume",
+          "params": {
+            "volume_level": 20,
+            "volume_type": "media"
+          }
+        },
+        {
+          "action": "set_brightness",
+          "params": {
+            "brightness_level": 30
+          }
+        },
+        {
+          "action": "enable_dnd",
+          "params": {
+            "duration": 43200
+          }
+        }
+      ]
+    },
+    "work_routine": {
+      "description": "Work focus routine",
+      "actions": [
+        {
+          "action": "enable_dnd",
+          "params": {
+            "duration": 28800
+          }
+        },
+        {
+          "action": "set_volume",
+          "params": {
+            "volume_level": 0,
+            "volume_type": "ringtone"
+          }
+        },
+        {
+          "action": "launch_browser",
+          "params": {
+            "url": "https://calendar.google.com"
+          }
+        }
+      ]
+    }
+  }
+}

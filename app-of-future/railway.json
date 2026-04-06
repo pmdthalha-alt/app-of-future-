@@ -1,0 +1,24 @@
+# ARIA - AI Phone Agent
+# Cloud deployment configuration for Railway
+
+# railway.json
+{
+  "name": "aria-ai-agent",
+  "version": "2.0.0",
+  "build": {
+    "builder": "python",
+    "pythonVersion": "3.11"
+  },
+  "deploy": {
+    "numReplicas": 1,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 10
+  },
+  "environments": {
+    "production": {
+      "build": {
+        "pythonVersion": "3.11"
+      }
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "conversations": [],
+  "userPreferences": {
+    "name": "Mohammed",
+    "language": "English",
+    "timezone": "America/Toronto",
+    "focusHours": {
+      "enabled": false,
+      "start": "09:00",
+      "end": "17:00",
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"]
+    },
+    "bedtimeMode": {
+      "enabled": false,
+      "start": "23:00",
+      "end": "07:00"
+    },
+    "vipContacts": [
+      "Mom",
+      "Dad", 
+      "Sarah",
+      "John",
+      "Boss"
+    ],
+    "privateContacts": [
+      "Bank",
+      "Doctor"
+    ],
+    "privateThreads": [
+      "Banking",
+      "Private Family Group",
+      "Work Confidential"
+    ]
+  },
+  "sessionLog": [
+    "2024-04-05T17:15:00.000Z: ARIA: Initializing Adaptive Remote Intelligence Agent",
+    "2024-04-05T17:15:01.000Z: ARIA: System initialized with default settings",
+    "2024-04-05T17:15:02.000Z: ARIA: Configuration loaded from config.json",
+    "2024-04-05T17:15:03.000Z: ARIA: Memory system ready",
+    "2024-04-05T17:15:04.000Z: ARIA: Frontend interface loaded",
+    "2024-04-05T17:15:05.000Z: ARIA: Backend server started on port 3000",
+    "2024-04-05T17:15:06.000Z: ARIA: All systems operational"
+  ],
+  "longTermMemory": {
+    "userFacts": {
+      "favoriteApps": ["calendar", "weather", "news"],
+      "workHours": "9 AM - 5 PM",
+      "preferredNotificationTime": "Every hour",
+      "autoReplyMessage": "Currently unavailable. ARIA will respond when I'm back."
+    },
+    "learnedPreferences": {
+      "messageResponseStyle": "concise",
+      "callHandlingPreference": "screen_unknown_calls",
+      "notificationPriority": "tiered_filtering",
+      "appAutomation": "routine_based"
+    },
+    "contactHistory": {
+      "Mom": {
+        "lastContact": "2024-04-04T18:30:00.000Z",
+        "contactType": "vip",
+        "preferredTime": "evening"
+      },
+      "Sarah": {
+        "lastContact": "2024-04-04T14:20:00.000Z", 
+        "contactType": "vip",
+        "preferredTime": "afternoon"
+      }
+    },
+    "appUsagePatterns": {
+      "morningRoutine": ["calendar", "weather", "news"],
+      "eveningRoutine": ["messages", "calendar", "music"],
+      "workRoutine": ["email", "calendar", "notes"]
+    }
+  },
+  "metadata": {
+    "version": "1.0.0",
+    "lastBackup": "2024-04-05T17:15:06.000Z",
+    "memorySize": 0,
+    "totalConversations": 0,
+    "totalLogEntries": 7
+  }
+}

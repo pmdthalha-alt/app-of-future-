@@ -1,0 +1,48 @@
+{
+  "name": "ARIA Control",
+  "shortcutName": "ARIA Control",
+  "actions": [
+    {
+      "type": "AskForInput",
+      "title": "Ask for Input",
+      "parameters": {
+        "text": "What do you need?",
+        "type": "Text"
+      }
+    },
+    {
+      "type": "GetContentsOfURL",
+      "title": "Get Contents of URL",
+      "parameters": {
+        "url": "https://YOUR_SERVER/webhook",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "action": "voice_command",
+          "command": "${input}"
+        }
+      }
+    },
+    {
+      "type": "If",
+      "title": "If",
+      "parameters": {
+        "condition": "${result} contains \"reply\""
+      },
+      "actions": [
+        {
+          "type": "SpeakText",
+          "title": "Speak Text",
+          "parameters": {
+            "text": "${result.reply}",
+            "rate": 0.5
+          }
+        }
+      ]
+    }
+  ],
+  "trigger": "Siri",
+  "phrase": "Hey ARIA"
+}

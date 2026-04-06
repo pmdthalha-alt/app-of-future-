@@ -1,0 +1,115 @@
+{
+  "name": "ARIA - Android Setup with Tasker",
+  "description": "Tasker profiles and tasks for ARIA AI phone agent",
+  "profiles": [
+    {
+      "name": "ARIA Voice Trigger",
+      "event": "Voice Command",
+      "phrase": "Hey ARIA",
+      "tasks": [
+        "ARIA_Process_Command"
+      ]
+    },
+    {
+      "name": "ARIA Message Filter",
+      "event": "Notification Received",
+      "app": ["WhatsApp", "Messages", "Telegram", "Signal"],
+      "tasks": [
+        "ARIA_Screen_Message"
+      ]
+    },
+    {
+      "name": "ARIA Call Screen",
+      "event": "Phone Ringing",
+      "tasks": [
+        "ARIA_Handle_Call"
+      ]
+    },
+    {
+      "name": "ARIA Focus Mode",
+      "event": "Time",
+      "time": "22:00-07:00",
+      "tasks": [
+        "ARIA_Enable_Bedtime"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "name": "ARIA_Process_Command",
+      "actions": [
+        "Input > Dialog > Speech Recognition",
+        "Variable Set > %COMMAND to %SPEECH",
+        "HTTP Post > https://YOUR_SERVER/webhook",
+        "JSON Parse > %RESPONSE",
+        "If %ACTION == reply",
+        "  Say > %REPLY_TEXT",
+        "Else If %ACTION == send_sms",
+        "  HTTP Post > https://YOUR_SERVER/api/send-sms",
+        "Else If %ACTION == call",
+        "  Phone > Dial > %PHONE_NUMBER",
+        "End If"
+      ]
+    },
+    {
+      "name": "ARIA_Screen_Message",
+      "actions": [
+        "AutoNotification > Get Last Notification",
+        "Variable Set > %SENDER to %nrapp:author",
+        "Variable Set > %MESSAGE to %nrapp:text",
+        "HTTP Post > https://YOUR_SERVER/webhook",
+        "Body: {action: screen_message, sender: %SENDER, message: %MESSAGE}",
+        "If %PRIORITY == high",
+        "  Notification > Show",
+        "Else",
+        "  AutoNotification > Block",
+        "End If"
+      ]
+    },
+    {
+      "name": "ARIA_Handle_Call",
+      "actions": [
+        "Phone > Get Caller Name",
+        "If %CALLER not in %VIP_CONTACTS",
+        "  AutoInput > Answer Call",
+        "  Say > Who is calling?",
+        "  Variable Set > %SCREEN_RESULT to captured",
+        "  HTTP Post > https://YOUR_SERVER/webhook",
+        "  Body: {action: handle_call, caller: %CALLER_NUMBER, result: %SCREEN_RESULT}",
+        "End If"
+      ]
+    },
+    {
+      "name": "ARIA_Enable_Bedtime",
+      "actions": [
+        "Notification > Priority Mode > DND",
+        "AutoReply > Enable with message: Sleeping. Will respond in morning.",
+        "Variable Set > %ARIA_MODE = bedtime"
+      ]
+    },
+    {
+      "name": "ARIA_Send_SMS",
+      "actions": [
+        "Input > Dialog > Text Input > Enter message",
+        "Input > Dialog > Text Input > Enter number",
+        "HTTP Post > https://YOUR_SERVER/api/send-sms",
+        "Body: {phone: %NUMBER, message: %TEXT}",
+        "Say > Message sent"
+      ]
+    },
+    {
+      "name": "ARIA_Emergency_Trigger",
+      "actions": [
+        "HTTP Post > https://YOUR_SERVER/webhook",
+        "Body: {action: trigger_emergency, details: Manual trigger from Tasker}",
+        "Say > Emergency alert sent",
+        "Phone > Call 911"
+      ]
+    }
+  ],
+  "variables": {
+    "ARIA_MODE": "phone",
+    "VIP_CONTACTS": "Mom,Dad,Sarah,John,Boss",
+    "SERVER_URL": "https://your-server.com"
+  }
+}

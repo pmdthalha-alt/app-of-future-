@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ARIA - Adaptive Remote Intelligence Agent{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="logo">
+                <h1>{% block logo %}ARIA{% endblock %}</h1>
+                <span class="subtitle">{% block subtitle %}Adaptive Remote Intelligence Agent{% endblock %}</span>
+            </div>
+            <div class="status-panel">
+                <div class="mode-indicator">
+                    <span class="status-dot" id="status-dot"></span>
+                    <span class="mode-text" id="mode-text">PHONE MODE</span>
+                </div>
+                <div class="connection-status">
+                    <span class="conn-dot" id="conn-dot"></span>
+                    <span class="conn-text" id="conn-text">CONNECTING...</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="footer">
+            <div class="footer-info">
+                <span class="version">{% block version %}Flask v1.0.0{% endblock %}</span>
+                <span class="copyright">{% block copyright %}© 2024 ARIA Project{% endblock %}</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Audio element for voice responses -->
+    <audio id="audio-player" controls style="display: none;"></audio>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

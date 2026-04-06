@@ -1,0 +1,116 @@
+{
+  "userProfile": {
+    "name": "Mohammed",
+    "language": "English",
+    "timezone": "America/Toronto",
+    "focusHours": {
+      "enabled": false,
+      "start": "09:00",
+      "end": "17:00",
+      "days": ["monday", "tuesday", "wednesday", "thursday", "friday"]
+    },
+    "bedtimeMode": {
+      "enabled": false,
+      "start": "23:00",
+      "end": "07:00"
+    },
+    "vipContacts": [
+      "Mom",
+      "Dad", 
+      "Sarah",
+      "John",
+      "Boss"
+    ],
+    "privateContacts": [
+      "Bank",
+      "Doctor"
+    ],
+    "privateThreads": [
+      "Banking",
+      "Private Family Group",
+      "Work Confidential"
+    ]
+  },
+  "aiSettings": {
+    "provider": "anthropic",
+    "model": "claude-3-sonnet-20240229",
+    "maxTokens": 1000,
+    "temperature": 0.7,
+    "memoryEnabled": true,
+    "memoryRetentionDays": 30
+  },
+  "notificationSettings": {
+    "tier1": {
+      "apps": ["com.whatsapp", "com.facebook.orca", "com.instagram.android"],
+      "alwaysAlert": true,
+      "vibration": true,
+      "sound": "default"
+    },
+    "tier2": {
+      "apps": ["com.google.android.gm", "com.twitter.android", "com.linkedin.android"],
+      "batchSummary": true,
+      "summaryInterval": 60,
+      "vibration": false,
+      "sound": "silent"
+    },
+    "tier3": {
+      "apps": ["com.amazon.mShop.android.shopping", "com.netflix.mediaclient"],
+      "silent": true,
+      "showInSummary": true
+    }
+  },
+  "phoneIntegration": {
+    "platform": "auto",
+    "taskerEnabled": false,
+    "shortcutsEnabled": false,
+    "webhookUrl": "",
+    "webhookSecret": "",
+    "autoReplyMessage": "Currently unavailable. ARIA will respond when I'm back.",
+    "ghostMode": {
+      "enabled": false,
+      "autoReply": true,
+      "silentNotifications": true,
+      "logAllActivity": true
+    }
+  },
+  "security": {
+    "requireConfirmationFor": [
+      "banking_apps",
+      "location_sharing",
+      "private_messages",
+      "call_blocking"
+    ],
+    "sessionTimeout": 3600,
+    "logActions": true,
+    "encryptMemory": false
+  },
+  "routines": {
+    "morning": {
+      "enabled": true,
+      "time": "07:00",
+      "apps": ["calendar", "weather", "news"],
+      "message": "Good morning! Here's your daily overview."
+    },
+    "evening": {
+      "enabled": true,
+      "time": "18:00",
+      "apps": ["messages", "calendar", "music"],
+      "message": "Time to unwind. Here's your evening summary."
+    },
+    "work": {
+      "enabled": true,
+      "trigger": "app_open",
+      "targetApp": "email",
+      "apps": ["email", "calendar", "notes"],
+      "message": "Starting work mode."
+    }
+  },
+  "advanced": {
+    "debugMode": false,
+    "autoUpdate": true,
+    "backupEnabled": true,
+    "backupInterval": 86400,
+    "maxConversations": 1000,
+    "logRetentionDays": 7
+  }
+}

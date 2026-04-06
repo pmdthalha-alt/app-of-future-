@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}ARIA Dashboard - Flask App{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <div class="terminal-panel">
+        <div class="panel-header">
+            <h3>SYSTEM LOG</h3>
+            <div class="log-controls">
+                <button class="btn-clear" onclick="clearLog()">Clear</button>
+                <button class="btn-save" onclick="saveLog()">Save</button>
+            </div>
+        </div>
+        <div class="terminal-window" id="terminal-log">
+            <div class="log-entry system">
+                <span class="timestamp">[Connecting...]</span>
+                <span class="message">Establishing connection to Flask backend</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls-panel">
+        <div class="panel-header">
+            <h3>COMMAND INTERFACE</h3>
+        </div>
+        <div class="command-input">
+            <input type="text" id="command-input" placeholder="Type your command..." autocomplete="off">
+            <button class="send-btn" onclick="sendCommand()">SEND</button>
+        </div>
+        <div class="voice-controls">
+            <button class="voice-btn" id="voice-btn" onclick="toggleVoiceInput()">
+                <span class="mic-icon">🎤</span>
+                <span class="mic-text">Voice Input</span>
+            </button>
+            <button class="mode-btn" onclick="toggleMode()">
+                <span class="mode-icon">🤖</span>
+                <span class="mode-text-btn">Switch to Agent Mode</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="status-panel">
+        <div class="panel-header">
+            <h3>SYSTEM STATUS</h3>
+        </div>
+        <div class="status-grid">
+            <div class="status-item">
+                <span class="status-label">Backend Status</span>
+                <span class="status-value" id="backend-status">Checking...</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">AI Response Time</span>
+                <span class="status-value" id="response-time">-- ms</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Memory Usage</span>
+                <span class="status-value" id="memory-usage">--%</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Last Action</span>
+                <span class="status-value" id="last-action">System Ready</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="actions-panel">
+        <div class="panel-header">
+            <h3>QUICK ACTIONS</h3>
+        </div>
+        <div class="quick-actions">
+            <button class="action-btn" onclick="quickAction('check messages')">Check Messages</button>
+            <button class="action-btn" onclick="quickAction('open calendar')">Open Calendar</button>
+            <button class="action-btn" onclick="quickAction('send text')">Send Text</button>
+            <button class="action-btn" onclick="quickAction('set reminder')">Set Reminder</button>
+            <button class="action-btn" onclick="quickAction('start routine')">Start Routine</button>
+            <button class="action-btn" onclick="quickAction('ghost mode')">Enable Ghost Mode</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+{% endblock %}
