@@ -1,94 +1,96 @@
+/**
+ * ARIA - Mohammed's Personal AI Agent
+ * JavaScript for Dashboard
+ * 100% FREE • No Twilio • No Monthly Fees
+ */
+
 class AriaDashboard {
     constructor() {
         this.recognition = null;
-        this.state = null;
-        this.init();
+        
+        // Initialize voice recognition if available
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            this.recognition = new SpeechRecognition();
+            this.recognition.continuous = false;
+            this.recognition.interimResults = false;
+            
+            this.recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                document.getElementById('command-input').value = transcript;
+            };
+        }
+
+        this.initializeApp();
+        this.setupEventListeners();
+        this.loadInitialData();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(() => this.refreshDashboard(), 30000);
     }
 
-    init() {
-        this.bindKeyboardShortcuts();
-        this.setupVoiceRecognition();
-        this.refreshDashboard();
-        setInterval(() => this.refreshDashboard(true), 10000);
+    /**
+     * Initialize the application
+     */
+    initializeApp() {
+        console.log('ARIA Dashboard Initializing...');
+        
+        // Set initial status
+        this.updateAgentStatus(false);
+        this.updateSystemStatus('online');
     }
 
-    bindKeyboardShortcuts() {
-        document.addEventListener('keydown', (event) => {
-            if (event.ctrlKey && event.key === 'Enter') {
-                event.preventDefault();
+    /**
+     * Setup all event listeners
+     */
+    setupEventListeners() {
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
                 this.sendCommand();
             }
         });
     }
 
-    setupVoiceRecognition() {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            return;
-        }
-
-        this.recognition = new SpeechRecognition();
-        this.recognition.continuous = false;
-        this.recognition.interimResults = false;
-        this.recognition.lang = 'en-US';
-        this.recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            document.getElementById('command-input').value = transcript;
-        };
-    }
-
-    async fetchJson(url, options = {}) {
-        const response = await fetch(url, options);
-        const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data.error || 'Request failed');
-        }
-        return data;
-    }
-
-    async refreshDashboard(quiet = false) {
+    /**
+     * Load initial dashboard data
+     */
+    async loadInitialData() {
         try {
-            const data = await this.fetchJson('/api/dashboard');
-            this.state = data;
-            this.renderStatus(data);
-            this.renderSettings(data.settings);
-            this.renderContacts(data.contacts);
-            this.renderCalls(data.calls);
-            this.renderMessages(data.messages);
-            this.renderEvents(data.events);
-            this.renderWebhooks(data.webhooks);
-            if (!quiet) {
-                this.logLocal('system', 'Dashboard refreshed');
-            }
+            await Promise.all([
+                this.refreshDashboard(),
+            ]);
         } catch (error) {
-            this.setConnectionState(false);
-            this.logLocal('error', error.message);
+            this.logLocal('error', 'Failed to load initial data');
         }
     }
 
-    renderStatus(data) {
-        const { settings, stats, ai, twilio } = data;
-        document.getElementById('backend-status').textContent = 'ONLINE';
-        document.getElementById('lm-status').textContent = ai.reachable ? 'CONNECTED' : 'OFFLINE';
-        document.getElementById('twilio-status').textContent = twilio.configured ? 'READY' : 'NOT SET';
-        document.getElementById('calls-total').textContent = stats.calls_total;
-        document.getElementById('messages-total').textContent = stats.messages_total;
-        document.getElementById('blocked-total').textContent = stats.blocked_calls + stats.blocked_messages;
-        document.getElementById('agent-state-chip').textContent = settings.agent_enabled ? 'ON' : 'OFF';
+    /**
+     * Refresh all dashboard data
+     */
+    async refreshDashboard(force = false) {
+        try {
+            const [settings, stats, contacts, calls, messages, events, webhooks] = await Promise.all([
+                this.fetchJson('/api/settings'),
+                this.fetchJson('/api/stats'),
+                this.fetchJson('/api/contacts'),
+                this.fetchJson('/api/calls'),
+                this.fetchJson('/api/messages'),
+                this.fetchJson('/api/events'),
+                this.fetchJson('/api/webhooks'),
+            ]);
 
-        document.getElementById('mode-text').textContent = settings.agent_enabled ? 'AGENT ENABLED' : 'AGENT OFF';
-        document.getElementById('status-dot').style.backgroundColor = settings.agent_enabled ? '#00ff88' : '#ff6b6b';
-        document.getElementById('status-dot').style.boxShadow = settings.agent_enabled ? '0 0 10px #00ff88' : '0 0 10px #ff6b6b';
+            this.renderSettings(settings);
+            this.renderStats(stats);
+            this.renderContacts(contacts);
+            this.renderCalls(calls);
+            this.renderMessages(messages);
+            this.renderEvents(events);
+            this.renderWebhooks(webhooks);
 
-        this.setConnectionState(true);
-    }
-
-    setConnectionState(connected) {
-        const connDot = document.getElementById('conn-dot');
-        const connText = document.getElementById('conn-text');
-        connDot.style.backgroundColor = connected ? '#00ff88' : '#ff6b6b';
-        connText.textContent = connected ? 'CONNECTED' : 'DISCONNECTED';
-        connText.style.color = connected ? '#00ff88' : '#ff6b6b';
+        } catch (error) {
+            this.logLocal('error', 'Refresh failed: ' + error.message);
+        }
     }
 
     renderSettings(settings) {
@@ -105,6 +107,15 @@ class AriaDashboard {
         document.getElementById('block-unknown-sms').checked = !!settings.block_unknown_sms;
         document.getElementById('auto-reply-sms').checked = !!settings.auto_reply_sms;
         document.getElementById('save-recordings').checked = !!settings.save_recordings;
+    }
+
+    renderStats(stats) {
+        document.getElementById('backend-status').textContent = stats.backend_online ? 'Online' : 'Offline';
+        document.getElementById('lm-status').textContent = stats.lm_connected ? 'Connected' : 'Disconnected';
+        document.getElementById('twilio-status').textContent = stats.twilio_configured ? 'Configured' : 'Not Configured';
+        document.getElementById('calls-total').textContent = stats.calls_total || 0;
+        document.getElementById('messages-total').textContent = stats.messages_total || 0;
+        document.getElementById('blocked-total').textContent = stats.blocked_total || 0;
     }
 
     renderContacts(contacts) {
@@ -299,12 +310,19 @@ class AriaDashboard {
         document.getElementById('ai-reply').textContent = result.reply || '-';
         document.getElementById('ai-action').textContent = result.action || '-';
         document.getElementById('ai-summary').textContent = result.summary || '-';
+        document.getElementById('ai-classification').textContent = result.classification || '-';
         document.getElementById('ai-provider').textContent = result.provider || '-';
     }
 
     quickAction(text) {
         document.getElementById('command-input').value = text;
         document.getElementById('test-type').value = 'command';
+        this.sendCommand();
+    }
+
+    setTestTypeAndRun(type, text) {
+        document.getElementById('test-type').value = type;
+        document.getElementById('command-input').value = text;
         this.sendCommand();
     }
 
@@ -349,11 +367,29 @@ class AriaDashboard {
 
     escapeHtml(value) {
         return String(value)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
+            .replace(/&/g, '&')
+            .replace(/</g, '<')
+            .replace(/>/g, '>')
+            .replace(/"/g, '"')
             .replace(/'/g, '&#39;');
+    }
+
+    async fetchJson(url, options = {}) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        return response.json();
+    }
+
+    updateAgentStatus(enabled) {
+        const chip = document.getElementById('agent-state-chip');
+        chip.textContent = enabled ? 'ON' : 'OFF';
+        chip.className = enabled ? 'panel-badge success' : 'panel-badge';
+    }
+
+    updateSystemStatus(status) {
+        // System status update handler
     }
 }
 
@@ -361,6 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.ariaApp = new AriaDashboard();
 });
 
+// Global function mappings
 window.refreshDashboard = () => window.ariaApp?.refreshDashboard();
 window.saveSettings = () => window.ariaApp?.saveSettings();
 window.toggleAgent = () => window.ariaApp?.toggleAgent();
@@ -368,6 +405,7 @@ window.addContact = () => window.ariaApp?.addContact();
 window.deleteContact = (contactId) => window.ariaApp?.deleteContact(contactId);
 window.sendCommand = () => window.ariaApp?.sendCommand();
 window.quickAction = (text) => window.ariaApp?.quickAction(text);
+window.setTestTypeAndRun = (type, text) => window.ariaApp?.setTestTypeAndRun(type, text);
 window.toggleVoiceInput = () => window.ariaApp?.toggleVoiceInput();
 window.clearLog = () => window.ariaApp?.clearLog();
 window.saveLog = () => window.ariaApp?.saveLog();

@@ -236,6 +236,65 @@ select:focus {
     gap: 8px;
 }
 
+.quick-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 1rem 0;
+}
+
+.quick-action-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.group-label {
+    font-size: 0.8rem;
+    color: var(--muted-text);
+    font-weight: 600;
+    min-width: 100px;
+}
+
+.quick-action-btn {
+    padding: 8px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border-color);
+    background: #202734;
+    color: var(--text-color);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.quick-action-btn:hover {
+    background: var(--accent-color);
+    color: #05251d;
+    border-color: var(--accent-color);
+    transform: translateY(-1px);
+}
+
+.quick-action-btn.success {
+    background: linear-gradient(135deg, #00ff88, #00cc6a);
+    color: #05251d;
+    border: none;
+}
+
+.quick-action-btn.success:hover {
+    background: linear-gradient(135deg, #00ff88, #17b98f);
+}
+
+.quick-action-btn.danger {
+    background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
+    color: white;
+    border: none;
+}
+
+.quick-action-btn.danger:hover {
+    background: linear-gradient(135deg, #ff6b6b, #ff4757);
+}
+
 .primary-btn,
 .secondary-btn,
 .danger-btn {

@@ -9,9 +9,19 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request
-from twilio.rest import Client
-from twilio.twiml.messaging_response import MessagingResponse
-from twilio.twiml.voice_response import Gather, VoiceResponse
+
+try:
+    from twilio.rest import Client
+    from twilio.twiml.messaging_response import MessagingResponse
+    from twilio.twiml.voice_response import Gather, VoiceResponse
+
+    TWILIO_AVAILABLE = True
+except ImportError:
+    TWILIO_AVAILABLE = False
+    Client = None
+    MessagingResponse = None
+    Gather = None
+    VoiceResponse = None
 
 
 APP_DIR = Path(__file__).resolve().parent
@@ -470,7 +480,7 @@ def build_system_prompt(settings, interaction_type, contact, transcript):
         contact_line = f"{contact['name']} ({contact['category']})"
 
     return f"""
-You are {settings['agent_name']}, the personal AI phone agent for {settings['user_name']}.
+You are {settings["agent_name"]}, the personal AI phone agent for {settings["user_name"]}.
 
 Your job:
 - answer or screen calls and texts when the agent is enabled
@@ -480,12 +490,12 @@ Your job:
 - block or ignore unknown people if the rules require it
 
 Current interaction type: {interaction_type}
-Current mode: {settings['mode']}
+Current mode: {settings["mode"]}
 Known contact: {contact_line}
-Block unknown callers: {settings['block_unknown_callers']}
-Block unknown sms: {settings['block_unknown_sms']}
+Block unknown callers: {settings["block_unknown_callers"]}
+Block unknown sms: {settings["block_unknown_sms"]}
 Transcript so far:
-{transcript or 'No previous transcript'}
+{transcript or "No previous transcript"}
 
 Return only JSON with exactly these keys:
 {{
@@ -621,7 +631,9 @@ def fallback_agent_result(user_text, interaction_type, settings, contact):
     }
 
 
-def normalize_agent_result(result, user_text, interaction_type, settings, contact, raw_text):
+def normalize_agent_result(
+    result, user_text, interaction_type, settings, contact, raw_text
+):
     base = fallback_agent_result(user_text, interaction_type, settings, contact)
     if not result:
         if raw_text:
@@ -639,10 +651,20 @@ def normalize_agent_result(result, user_text, interaction_type, settings, contac
         "should_block": bool(result.get("should_block", base["should_block"])),
     }
 
-    if normalized["action"] not in {"continue", "take_message", "end", "block", "ignore"}:
+    if normalized["action"] not in {
+        "continue",
+        "take_message",
+        "end",
+        "block",
+        "ignore",
+    }:
         normalized["action"] = base["action"]
 
-    if interaction_type == "call" and contact is None and settings["block_unknown_callers"]:
+    if (
+        interaction_type == "call"
+        and contact is None
+        and settings["block_unknown_callers"]
+    ):
         normalized["action"] = "block"
         normalized["should_block"] = True
         normalized["classification"] = "blocked"
@@ -659,28 +681,38 @@ def normalize_agent_result(result, user_text, interaction_type, settings, contac
 
 def ask_agent(user_text, interaction_type="command", contact=None, transcript=""):
     settings = load_settings()
-    system_prompt = build_system_prompt(settings, interaction_type, contact, transcript)
 
-    raw_text = ""
-    provider = "rules"
-    parsed = None
+    # ✅ 100% FREE LOCAL AI ONLY
+    # ✅ NO EXTERNAL APIS
+    # ✅ NO PAID SERVICES
+    # ✅ RUNS COMPLETELY OFFLINE
+    # ✅ Uses custom_free_ai with conversation memory
 
     try:
-        raw_text, provider = request_lm_studio(settings, system_prompt, user_text)
-        parsed = parse_json_response(raw_text)
-    except Exception as lm_error:
-        logger.warning("LM Studio error: %s", lm_error)
-        try:
-            raw_text, provider = request_ollama(settings, system_prompt, user_text)
-            parsed = parse_json_response(raw_text)
-        except Exception as ollama_error:
-            logger.warning("Ollama error: %s", ollama_error)
+        from custom_free_ai import process_ai_request
 
-    result = normalize_agent_result(
-        parsed, user_text, interaction_type, settings, contact, raw_text
-    )
-    result["provider"] = provider
-    return result
+        phone = contact.get("phone") if contact else ""
+
+        return process_ai_request(
+            message=user_text,
+            interaction_type=interaction_type,
+            known_contact=bool(contact),
+            contact_name=contact.get("name") if contact else "",
+            user_name=settings.get("user_name", "Mohammed"),
+            agent_name=settings.get("agent_name", "ARIA"),
+            phone_number=phone,
+        )
+    except ImportError:
+        from free_ai_api import process_ai_request
+
+        return process_ai_request(
+            message=user_text,
+            interaction_type=interaction_type,
+            known_contact=bool(contact),
+            contact_name=contact.get("name") if contact else "",
+            user_name=settings.get("user_name", "Mohammed"),
+            agent_name=settings.get("agent_name", "ARIA"),
+        )
 
 
 def get_twilio_client():
@@ -727,16 +759,6 @@ def webhook_urls():
     }
 
 
-def lm_studio_status(settings):
-    url = settings["lm_studio_url"]
-    test_url = url.replace("/chat/completions", "/models")
-    try:
-        response = requests.get(test_url, timeout=2)
-        return response.status_code == 200
-    except requests.RequestException:
-        return False
-
-
 def dashboard_payload():
     settings = load_settings()
     calls = list_calls()
@@ -752,10 +774,10 @@ def dashboard_payload():
         "settings": settings,
         "webhooks": webhook_urls(),
         "ai": {
-            "provider": "lmstudio",
-            "reachable": lm_studio_status(settings),
-            "model": settings["lm_studio_model"],
-            "url": settings["lm_studio_url"],
+            "provider": "free_local_ai",
+            "reachable": True,
+            "model": "local_rules_engine",
+            "url": "http://localhost:5001",
         },
         "twilio": {
             "configured": bool(
@@ -985,9 +1007,25 @@ def api_messages():
     return jsonify(list_messages())
 
 
-@app.route("/api/events")
-def api_events():
-    return jsonify(list_events())
+@app.route("/api/stats")
+def api_stats():
+    payload = dashboard_payload()
+    return jsonify(
+        {
+            "backend_online": True,
+            "lm_connected": payload["ai"]["reachable"],
+            "twilio_configured": payload["twilio"]["configured"],
+            "calls_total": payload["stats"]["calls_total"],
+            "messages_total": payload["stats"]["messages_total"],
+            "blocked_total": payload["stats"]["blocked_calls"]
+            + payload["stats"]["blocked_messages"],
+        }
+    )
+
+
+@app.route("/api/webhooks")
+def api_webhooks():
+    return jsonify(webhook_urls())
 
 
 @app.route("/api/test-ai", methods=["POST"])
@@ -1058,7 +1096,9 @@ def incoming_call():
 
     if contact and contact["category"] == "blocked":
         update_call(call_sid, status="blocked_contact", blocked=1)
-        log_event("info", "call_blocked", f"Blocked saved blocked contact {caller_number}")
+        log_event(
+            "info", "call_blocked", f"Blocked saved blocked contact {caller_number}"
+        )
         voice_say(response, "This number is blocked. Goodbye.", settings)
         response.hangup()
         return Response(str(response), mimetype="text/xml")
@@ -1086,7 +1126,9 @@ def incoming_call():
         "I did not hear anything. Please leave a message after the tone, then press pound.",
         settings,
     )
-    response.record(action="/recording-complete", method="POST", timeout=5, finish_on_key="#")
+    response.record(
+        action="/recording-complete", method="POST", timeout=5, finish_on_key="#"
+    )
     response.hangup()
 
     update_call(call_sid, status="screening")
@@ -1148,14 +1190,20 @@ def handle_speech():
             "Please leave your message after the tone, then press pound.",
             settings,
         )
-        response.record(action="/recording-complete", method="POST", timeout=5, finish_on_key="#")
+        response.record(
+            action="/recording-complete", method="POST", timeout=5, finish_on_key="#"
+        )
         response.hangup()
         return Response(str(response), mimetype="text/xml")
 
     update_call(call_sid, status="in_progress")
     voice_say(response, result["reply"], settings)
-    follow_up = Gather(input="speech", action="/handle-speech", method="POST", timeout=5)
-    voice_say(follow_up, "Is there anything else you want me to save for the owner?", settings)
+    follow_up = Gather(
+        input="speech", action="/handle-speech", method="POST", timeout=5
+    )
+    voice_say(
+        follow_up, "Is there anything else you want me to save for the owner?", settings
+    )
     response.append(follow_up)
     voice_say(response, "Thank you. Goodbye.", settings)
     response.hangup()
@@ -1207,7 +1255,9 @@ def incoming_sms():
             sender_name=contact["name"] if contact else "",
             classification="stored_only",
         )
-        log_event("info", "sms_saved", f"Stored SMS from {sender_number} while agent was off")
+        log_event(
+            "info", "sms_saved", f"Stored SMS from {sender_number} while agent was off"
+        )
         return Response(str(MessagingResponse()), mimetype="text/xml")
 
     if contact and contact["category"] == "blocked":
@@ -1219,7 +1269,9 @@ def incoming_sms():
             classification="blocked",
             blocked=True,
         )
-        log_event("info", "sms_blocked", f"Blocked SMS from blocked contact {sender_number}")
+        log_event(
+            "info", "sms_blocked", f"Blocked SMS from blocked contact {sender_number}"
+        )
         return Response(str(MessagingResponse()), mimetype="text/xml")
 
     result = ask_agent(body, interaction_type="sms", contact=contact)

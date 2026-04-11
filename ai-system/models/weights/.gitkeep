@@ -1,0 +1,14 @@
+# Placeholder for AI model weights
+# Download a model and place files here
+# 
+# Example models:
+# - distilgpt2 (small, ~350MB)
+# - gpt2 (medium, ~1.5GB)
+# - microsoft/phi-2 (medium, ~5GB)
+#
+# Download using:
+#   from transformers import AutoModelForCausalLM, AutoTokenizer
+#   model = AutoModelForCausalLM.from_pretrained("distilgpt2")
+#   tokenizer = AutoTokenizer.from_pretrained("distilgpt2")
+#   model.save_pretrained("./models/weights")
+#   tokenizer.save_pretrained("./models/tokenizer")

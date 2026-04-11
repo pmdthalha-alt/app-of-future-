@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aria-cli"
+version = "1.0.0"
+description = "CLI tool for ARIA Phone Agent"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "Mohammed", email = "aria@example.com"}
+]
+dependencies = [
+    "click>=8.0.0",
+    "rich>=13.0.0",
+    "requests>=2.28.0",
+]
+
+[project.scripts]
+aria = "aria_cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["aria_cli"]
+
+[tool.ruff]
+line-length = 100

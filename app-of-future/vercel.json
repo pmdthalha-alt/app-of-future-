@@ -1,11 +1,19 @@
 {
   "build": {
-    "command": "pip install -r requirements.txt"
+    "command": "pip install -r requirements.txt",
+    "env": {
+      "FLASK_APP": "flask_app/main.py"
+    }
   },
   "routes": [
     {
       "src": "/(.*)",
-      "dest": "/app_of_future.py"
+      "dest": "/flask_app/main.py"
     }
-  ]
+  ],
+  "functions": {
+    "/flask_app/main.py": {
+      "runtime": "python3.10"
+    }
+  }
 }

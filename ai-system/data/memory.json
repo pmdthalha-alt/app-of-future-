@@ -1,0 +1,15 @@
+{
+  "friends": {
+    "john": "close friend",
+    "alex": "school friend"
+  },
+  "facts": {
+    "user_likes_pizza": true,
+    "favorite_color": "blue"
+  },
+  "preferences": {
+    "music": "hip-hop",
+    "movies": "action"
+  },
+  "events": []
+}

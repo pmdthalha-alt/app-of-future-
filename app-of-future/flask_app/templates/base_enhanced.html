@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>{% block title %}ARIA{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+        <span id="theme-icon">🌙</span>
+    </button>
+    
+    <div class="container">
+        <header class="header">
+            <div class="logo">
+                <h1><i class="fas fa-robot"></i> {% block logo %}ARIA{% endblock %}</h1>
+                <span class="subtitle">{% block subtitle %}Your private AI phone assistant{% endblock %}</span>
+            </div>
+            <div class="status-panel">
+                <div class="mode-indicator">
+                    <span class="status-dot off" id="status-dot"></span>
+                    <span class="mode-text" id="mode-text">LOADING</span>
+                </div>
+                <div class="connection-status">
+                    <i class="fas fa-link" style="color: var(--accent-blue); margin-right: 5px;"></i>
+                    <span class="conn-text" id="conn-text">SYNCING</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="footer">
+            <div class="footer-info">
+                <span class="version">{% block version %}ARIA Suite v1.0.0{% endblock %}</span>
+                <span class="copyright">{% block copyright %}100% Free - Open Source{% endblock %}</span>
+            </div>
+        </footer>
+    </div>
+
+    <audio id="audio-player" controls style="display: none;"></audio>
+
+    <script>
+        // Theme toggle
+        function toggleTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            
+            if (html.getAttribute('data-theme') === 'light') {
+                html.setAttribute('data-theme', 'dark');
+                icon.textContent = '🌙';
+                localStorage.setItem('aria-theme', 'dark');
+            } else {
+                html.setAttribute('data-theme', 'light');
+                icon.textContent = '☀️';
+                localStorage.setItem('aria-theme', 'light');
+            }
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('aria-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', saved);
+            document.getElementById('theme-icon').textContent = saved === 'light' ? '☀️' : '🌙';
+        })();
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

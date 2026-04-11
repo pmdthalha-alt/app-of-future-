@@ -111,16 +111,36 @@
                 <input id="command-input" type="text" placeholder="Type what the caller or texter would say">
                 <button class="primary-btn" onclick="sendCommand()">Run Test</button>
             </div>
-            <div class="button-row">
-                <button class="secondary-btn" onclick="quickAction('Turn on the AI agent')">Enable agent</button>
-                <button class="secondary-btn" onclick="quickAction('Turn off the AI agent')">Disable agent</button>
-                <button class="secondary-btn" onclick="quickAction('How would you answer an unknown caller?')">Test unknown call</button>
-                <button class="secondary-btn" onclick="toggleVoiceInput()" id="voice-btn">Voice input</button>
+            <div class="quick-actions">
+                <div class="quick-action-group">
+                    <span class="group-label">Agent Control:</span>
+                    <button class="quick-action-btn success" onclick="quickAction('Turn on the AI agent')">Turn ON</button>
+                    <button class="quick-action-btn danger" onclick="quickAction('Turn off the AI agent')">Turn OFF</button>
+                </div>
+                <div class="quick-action-group">
+                    <span class="group-label">Test Scenarios:</span>
+                    <button class="quick-action-btn" onclick="quickAction('Hello, is Mohammed there?')">Unknown Caller</button>
+                    <button class="quick-action-btn" onclick="quickAction('This is mom, please call me back')">Family Member</button>
+                    <button class="quick-action-btn" onclick="quickAction('You have won a lottery!')">Spam Call</button>
+                    <button class="quick-action-btn" onclick="quickAction('Emergency! I need help!')">Emergency</button>
+                </div>
+                <div class="quick-action-group">
+                    <span class="group-label">Quick Questions:</span>
+                    <button class="quick-action-btn" onclick="quickAction('What is your status?')">Status</button>
+                    <button class="quick-action-btn" onclick="quickAction('Who am I?')">Who am I</button>
+                    <button class="quick-action-btn" onclick="quickAction('Give me a summary of recent activity')">Activity</button>
+                </div>
+                <div class="quick-action-group">
+                    <span class="group-label">SMS Tests:</span>
+                    <button class="quick-action-btn" onclick="setTestTypeAndRun('sms', 'Hey, are you free?')">SMS: Hey, are you free?</button>
+                    <button class="quick-action-btn" onclick="setTestTypeAndRun('sms', 'Meeting at 3pm')">SMS: Meeting reminder</button>
+                </div>
             </div>
             <div class="result-card" id="ai-result">
                 <div><strong>Reply:</strong> <span id="ai-reply">No test run yet.</span></div>
                 <div><strong>Action:</strong> <span id="ai-action">-</span></div>
                 <div><strong>Summary:</strong> <span id="ai-summary">-</span></div>
+                <div><strong>Classification:</strong> <span id="ai-classification">-</span></div>
                 <div><strong>Provider:</strong> <span id="ai-provider">-</span></div>
             </div>
         </div>

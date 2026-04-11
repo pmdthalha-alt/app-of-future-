@@ -1,34 +1,29 @@
 @echo off
-echo ========================================
-echo ARIA Server Starter (with Ollama)
-echo ========================================
-echo.
-
-REM Check if Ollama is running
-echo Checking Ollama...
-curl -s http://localhost:11434/api/tags >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
-    echo WARNING: Ollama is not running!
-    echo Starting Ollama...
-    start "" "%USERPROFILE%\AppData\Local\Programs\Ollama\ollama.exe" serve
-    timeout /t 5 /nobreak >nul
-)
+title ARIA AI Agent - Running
+color 0B
 
 echo.
-echo Starting ARIA Flask Server...
-cd /d "%~dp0"
+echo ============================================================
+echo          ARIA - Mohammed's Personal AI Agent
+echo              Server Starting...
+echo ============================================================
+echo.
+echo Dashboard: http://localhost:5000
+echo iPhone View: http://localhost:5000/iphone
+echo API Docs: http://localhost:5000/api
+echo.
+echo Press Ctrl+C to stop the server
+echo ============================================================
+echo.
 
-REM Try Python or Python3
-python flask_app\main.py > aria.log 2>&1
-if %ERRORLEVEL% NEQ 0 (
-    python3 flask_app\main.py > aria.log 2>&1
-    if %ERRORLEVEL% NEQ 0 (
-        echo ERROR: Python not found!
-        echo Please install Python from https://python.org
-        pause
-        exit /b 1
-    )
+cd app-of-future\flask_app
+
+if exist "..\..\venv\Scripts\activate.bat" (
+    call ..\..\venv\Scripts\activate.bat
+) else if exist "venv\Scripts\activate.bat" (
+    call venv\Scripts\activate.bat
 )
 
-echo Server stopped.
+python main.py
+
 pause
