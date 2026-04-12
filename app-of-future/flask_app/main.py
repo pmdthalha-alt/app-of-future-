@@ -9,6 +9,7 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request
+from flask_cors import CORS
 
 try:
     from twilio.rest import Client
@@ -32,6 +33,7 @@ DB_PATH = DATA_DIR / "aria_main.db"
 load_dotenv(PROJECT_DIR / ".env")
 
 app = Flask(__name__)
+CORS(app)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("aria-main")
@@ -682,27 +684,25 @@ def normalize_agent_result(
 def ask_agent(user_text, interaction_type="command", contact=None, transcript=""):
     settings = load_settings()
 
-    # ✅ 100% FREE LOCAL AI ONLY
-    # ✅ NO EXTERNAL APIS
-    # ✅ NO PAID SERVICES
-    # ✅ RUNS COMPLETELY OFFLINE
-    # ✅ Uses custom_free_ai with conversation memory
-
+    # Try custom_ai first (has LM Studio and Ollama support)
     try:
-        from custom_free_ai import process_ai_request
+        from custom_ai import get_ai_response
 
         phone = contact.get("phone") if contact else ""
 
-        return process_ai_request(
+        return get_ai_response(
             message=user_text,
             interaction_type=interaction_type,
             known_contact=bool(contact),
             contact_name=contact.get("name") if contact else "",
             user_name=settings.get("user_name", "Mohammed"),
             agent_name=settings.get("agent_name", "ARIA"),
-            phone_number=phone,
         )
     except ImportError:
+        pass
+
+    # Fallback to free_ai_api (rule-based)
+    try:
         from free_ai_api import process_ai_request
 
         return process_ai_request(
@@ -713,6 +713,21 @@ def ask_agent(user_text, interaction_type="command", contact=None, transcript=""
             user_name=settings.get("user_name", "Mohammed"),
             agent_name=settings.get("agent_name", "ARIA"),
         )
+    except ImportError:
+        pass
+
+    # Final fallback: rule-based
+    return {
+        "reply": "Message saved.",
+        "action": "end",
+        "summary": user_text[:120],
+        "classification": "normal",
+        "is_emergency": False,
+        "is_spam": False,
+        "caller_intent": "general",
+        "should_block": False,
+        "provider": "fallback",
+    }
 
 
 def get_twilio_client():
