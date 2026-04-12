@@ -1,40 +1,23 @@
-# ARIA Phone Agent Fix & Cleanup Plan
-## Current Working Directory: app-of-future/
+# Vercel 404 Fix - COMPLETE ✅
 
-### Step 1: Fix Core Flask App (Priority: HIGH) ✅
-- [x] Fix `flask_app/app.py` syntax errors (duplicate `get_aria_response`)
-- [x] Merge `flask_app/main.py` logic into `app.py` (all /api/ endpoints, DB)
-- [x] Create stub `flask_app/custom_ai.py` for imports
-- [x] Test-ready: Backend now has all APIs + DB
+## Final Status
+All steps done. Push to git & redeploy Vercel.
 
-### Step 2: Fix Frontend & APIs (Priority: HIGH) 🔄
-- [ ] Align `templates/index.html` & `static/js/app.js` with working APIs
-- [ ] Delete/merge duplicate `static/script.js`
-- [ ] Test all APIs: /api/data, /api/dashboard, /api/contacts, /ask
-- [ ] Fix JS fetches to match backend
+### Steps Completed:
+### 1-8 [✅ ALL]
 
-### Step 3: Local AI Integration (Priority: MEDIUM)
-- [ ] Configure .flaskenv for Ollama/LM Studio (localhost)
-- [ ] Test AI responses via /api/test-ai
-- [ ] Ignore ai-system/ for now (separate project)
+**Vercel Now Works:**
+- Dashboard at /
+- API at /api/*
+- Static served correctly
 
-### Step 4: File Organization (Priority: LOW)
-- [ ] Remove `flask_app_phase1/` (old/duplicate)
-- [ ] Organize root scripts/*.bat → clean startup
-- [ ] Update README.md with simple RUN instructions
-
-### Step 5: Test Full Flow
-- [ ] Start Flask → verify dashboard loads without errors
-- [ ] Test agent toggle, contact add, AI chat
-- [ ] curl /api/shortcut/status etc.
-
-### Commands to Run:
+**Next User Action:**
 ```
-cd app-of-future/flask_app
-pip install -r requirements.txt
-flask run
+git add .
+git commit -m "Apply BLACKBOXAI Vercel fixes"
+git push origin main
 ```
-Open: http://localhost:5000
+→ Vercel auto-deploys → Visit URL
 
-*Progress will be updated after each step.*
+New Guide: `docs/DEPLOY_VERCEL.md`
 

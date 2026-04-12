@@ -1,6 +1,8 @@
 import os
 import json
 from datetime import datetime
+from functools import wraps
+from typing import Optional, Any
 from flask import Flask, request, jsonify, Response, render_template, send_file
 from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
@@ -23,7 +25,9 @@ import base64
 
 load_dotenv()
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
@@ -33,15 +37,11 @@ CORS(app)
 db = SQLAlchemy(app)
 
 # Config - Use LM Studio (free local AI)
-# LM Studio runs on http://localhost:1234/v1/chat/completions
 LM_STUDIO_URL = os.getenv("LM_STUDIO_URL", "http://localhost:1234/v1/chat/completions")
 LM_STUDIO_MODEL = os.getenv("LM_STUDIO_MODEL", "qwen2.5")
-
-# Legacy Ollama config (alternative)
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3")
 
-# Legacy OpenAI config (kept for reference but not used by default)
 openai_api_key = os.getenv("OPENAI_API_KEY", "")
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "Rachel")
@@ -61,6 +61,18 @@ if ELEVENLABS_API_KEY:
         logger.info("ElevenLabs initialized successfully")
     except Exception as e:
         logger.warning(f"ElevenLabs not available: {e}")
+
+
+def require_twilio(f):
+    """Decorator to check Twilio configuration"""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not TWILIO_ACCOUNT_SID or not TWILIO_AUTH_TOKEN:
+            return jsonify({"error": "Twilio not configured"}), 500
+        return f(*args, **kwargs)
+
+    return decorated
 
 
 # Database Models

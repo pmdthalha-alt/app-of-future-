@@ -1,9 +1,12 @@
 import json
 import os
+import logging
 import requests
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 
 def get_ai_response(
@@ -72,8 +75,8 @@ Rules:
                 if result:
                     result["provider"] = "lmstudio"
                     return result
-    except Exception as e:
-        print(f"LM Studio error: {e}")
+    except requests.RequestException as e:
+        logger.warning(f"LM Studio error: {e}")
 
     # Try Ollama (free local AI)
     ollama_url = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -98,8 +101,8 @@ Rules:
             if result:
                 result["provider"] = "ollama"
                 return result
-    except Exception as e:
-        print(f"Ollama error: {e}")
+    except requests.RequestException as e:
+        logger.warning(f"Ollama error: {e}")
 
     # Try free local API
     try:

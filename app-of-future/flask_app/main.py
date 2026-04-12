@@ -3,8 +3,11 @@ import logging
 import os
 import re
 import sqlite3
+import time
 from datetime import datetime
 from pathlib import Path
+from functools import wraps
+from typing import Any, Optional
 
 import requests
 from dotenv import load_dotenv
@@ -39,7 +42,9 @@ else:
 app = Flask(__name__)
 CORS(app)
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger("aria-main")
 
 
@@ -108,14 +113,16 @@ def json_dumps(value):
 
 def connect_db():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH)
+    connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA journal_mode=WAL")
     return connection
 
 
 def execute(query, params=(), fetchone=False, fetchall=False, commit=False):
-    connection = connect_db()
+    connection = None
     try:
+        connection = connect_db()
         cursor = connection.execute(query, params)
         if commit:
             connection.commit()
@@ -124,8 +131,14 @@ def execute(query, params=(), fetchone=False, fetchall=False, commit=False):
         if fetchall:
             return cursor.fetchall()
         return None
+    except sqlite3.Error as e:
+        logger.error(f"Database error: {e}")
+        if connection and commit:
+            connection.rollback()
+        raise
     finally:
-        connection.close()
+        if connection:
+            connection.close()
 
 
 def recursive_merge(base, updates):
@@ -518,38 +531,52 @@ Return only JSON with exactly these keys:
 
 
 def request_lm_studio(settings, system_prompt, user_text):
-    response = requests.post(
-        settings["lm_studio_url"],
-        json={
-            "model": settings["lm_studio_model"],
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_text},
-            ],
-            "temperature": 0.3,
-            "max_tokens": 500,
-        },
-        timeout=45,
-    )
-    response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"], "lmstudio"
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                settings["lm_studio_url"],
+                json={
+                    "model": settings["lm_studio_model"],
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_text},
+                    ],
+                    "temperature": 0.3,
+                    "max_tokens": 500,
+                },
+                timeout=45,
+            )
+            response.raise_for_status()
+            return response.json()["choices"][0]["message"]["content"], "lmstudio"
+        except requests.RequestException as e:
+            logger.warning(f"LM Studio attempt {attempt + 1} failed: {e}")
+            if attempt < 2:
+                time.sleep(1)
+    raise requests.RequestException("LM Studio failed after 3 attempts")
 
 
 def request_ollama(settings, system_prompt, user_text):
-    response = requests.post(
-        f"{settings['ollama_url'].rstrip('/')}/api/chat",
-        json={
-            "model": settings["ollama_model"],
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_text},
-            ],
-            "stream": False,
-        },
-        timeout=45,
-    )
-    response.raise_for_status()
-    return response.json()["message"]["content"], "ollama"
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                f"{settings['ollama_url'].rstrip('/')}/api/chat",
+                json={
+                    "model": settings["ollama_model"],
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_text},
+                    ],
+                    "stream": False,
+                },
+                timeout=45,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"], "ollama"
+        except requests.RequestException as e:
+            logger.warning(f"Ollama attempt {attempt + 1} failed: {e}")
+            if attempt < 2:
+                time.sleep(1)
+    raise requests.RequestException("Ollama failed after 3 attempts")
 
 
 def fallback_agent_result(user_text, interaction_type, settings, contact):
