@@ -39,6 +39,9 @@ if env_path.exists():
 else:
     load_dotenv()
 
+if os.getenv("VERCEL") == "1":
+    DB_PATH = ":memory:"
+
 app = Flask(__name__)
 CORS(app)
 
@@ -367,14 +370,9 @@ def append_call_turn(call_sid, speaker, text):
     update_call(call_sid, turns_json=json_dumps(turns), transcript=transcript)
 
 
-def list_calls(limit=50):
+def list_calls(limit=9999):
     rows = execute(
-        """
-        SELECT *
-        FROM calls
-        ORDER BY started_at DESC
-        LIMIT ?
-        """,
+        "SELECT * FROM calls ORDER BY started_at DESC LIMIT ?",
         (limit,),
         fetchall=True,
     )
@@ -426,7 +424,7 @@ def save_message(
     )
 
 
-def list_messages(limit=50):
+def list_messages(limit=9999):
     rows = execute(
         """
         SELECT *
@@ -440,7 +438,7 @@ def list_messages(limit=50):
     return [dict(row) for row in rows]
 
 
-def list_events(limit=100):
+def list_events(limit=9999):
     rows = execute(
         """
         SELECT *

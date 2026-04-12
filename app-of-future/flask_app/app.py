@@ -14,6 +14,7 @@ try:
     from twilio.rest import Client
     from twilio.twiml.messaging_response import MessagingResponse
     from twilio.twiml.voice_response import Gather, VoiceResponse
+
     TWILIO_AVAILABLE = True
 except ImportError:
     TWILIO_AVAILABLE = False
@@ -24,6 +25,7 @@ except ImportError:
 
 try:
     from custom_ai import get_ai_response
+
     CUSTOM_AI_AVAILABLE = True
 except ImportError:
     CUSTOM_AI_AVAILABLE = False
@@ -40,8 +42,26 @@ PROJECT_DIR = APP_DIR.parent
 DATA_DIR = PROJECT_DIR / "data"
 DB_PATH = DATA_DIR / "aria_main.db"
 
-EMERGENCY_KEYWORDS = ["emergency", "urgent", "help", "accident", "hospital", "police", "fire", "danger", "911"]
-SPAM_KEYWORDS = ["irs", "warrant", "lottery", "winner", "click here", "free money", "discount"]
+EMERGENCY_KEYWORDS = [
+    "emergency",
+    "urgent",
+    "help",
+    "accident",
+    "hospital",
+    "police",
+    "fire",
+    "danger",
+    "911",
+]
+SPAM_KEYWORDS = [
+    "irs",
+    "warrant",
+    "lottery",
+    "winner",
+    "click here",
+    "free money",
+    "discount",
+]
 
 DEFAULT_SETTINGS = {
     "agent_enabled": False,
@@ -49,7 +69,9 @@ DEFAULT_SETTINGS = {
     "user_name": "Mohammed",
     "owner_phone": os.getenv("OWNER_PHONE", ""),
     "public_base_url": os.getenv("PUBLIC_BASE_URL", ""),
-    "lm_studio_url": os.getenv("LM_STUDIO_URL", "http://127.0.0.1:1234/v1/chat/completions"),
+    "lm_studio_url": os.getenv(
+        "LM_STUDIO_URL", "http://127.0.0.1:1234/v1/chat/completions"
+    ),
     "lm_studio_model": os.getenv("LM_STUDIO_MODEL", "qwen2.5"),
     "ollama_url": os.getenv("OLLAMA_URL", "http://127.0.0.1:11434"),
     "ollama_model": os.getenv("OLLAMA_MODEL", "llama3"),
@@ -64,8 +86,10 @@ DEFAULT_SETTINGS = {
     "notify_on_emergency": True,
 }
 
+
 def utc_now():
     return datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+
 
 def normalize_phone(phone):
     if not phone:
@@ -75,14 +99,17 @@ def normalize_phone(phone):
         phone = "+" + phone[2:]
     return phone
 
+
 def json_dumps(value):
     return json.dumps(value, ensure_ascii=True)
+
 
 def connect_db():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
     return connection
+
 
 def execute(query, params=(), fetchone=False, fetchall=False, commit=False):
     connection = connect_db()
@@ -98,6 +125,7 @@ def execute(query, params=(), fetchone=False, fetchall=False, commit=False):
     finally:
         connection.close()
 
+
 def recursive_merge(base, updates):
     result = dict(base)
     for key, value in updates.items():
@@ -107,8 +135,11 @@ def recursive_merge(base, updates):
             result[key] = value
     return result
 
+
 def load_settings():
-    row = execute("SELECT value FROM settings WHERE key = ?", ("app_settings",), fetchone=True)
+    row = execute(
+        "SELECT value FROM settings WHERE key = ?", ("app_settings",), fetchone=True
+    )
     if not row:
         return dict(DEFAULT_SETTINGS)
     try:
@@ -117,10 +148,16 @@ def load_settings():
         saved = {}
     return recursive_merge(DEFAULT_SETTINGS, saved)
 
+
 def save_settings(updates):
     merged = recursive_merge(load_settings(), updates)
-    execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("app_settings", json_dumps(merged)), commit=True)
+    execute(
+        "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+        ("app_settings", json_dumps(merged)),
+        commit=True,
+    )
     return merged
+
 
 def init_db():
     connection = connect_db()
@@ -181,37 +218,68 @@ def init_db():
         connection.close()
     save_settings({})
 
+
 def log_event(level, event_type, message, details=None):
-    execute("INSERT INTO events (level, event_type, message, details, created_at) VALUES (?, ?, ?, ?, ?)",
-            (level, event_type, message, json_dumps(details or {}), utc_now()), commit=True)
+    execute(
+        "INSERT INTO events (level, event_type, message, details, created_at) VALUES (?, ?, ?, ?, ?)",
+        (level, event_type, message, json_dumps(details or {}), utc_now()),
+        commit=True,
+    )
     logger.info("%s: %s", event_type, message)
 
+
 def list_contacts():
-    rows = execute("SELECT id, name, phone, category, notes, created_at FROM contacts ORDER BY name COLLATE NOCASE", fetchall=True)
+    rows = execute(
+        "SELECT id, name, phone, category, notes, created_at FROM contacts ORDER BY name COLLATE NOCASE",
+        fetchall=True,
+    )
     return [dict(row) for row in rows]
+
 
 def find_contact(phone):
     normalized = normalize_phone(phone)
     if not normalized:
         return None
-    row = execute("SELECT id, name, phone, category, notes, created_at FROM contacts WHERE normalized_phone = ?", (normalized,), fetchone=True)
+    row = execute(
+        "SELECT id, name, phone, category, notes, created_at FROM contacts WHERE normalized_phone = ?",
+        (normalized,),
+        fetchone=True,
+    )
     return dict(row) if row else None
+
 
 def add_contact(name, phone, category="known", notes=""):
     normalized = normalize_phone(phone)
     now = utc_now()
-    execute("""
+    execute(
+        """
         INSERT OR REPLACE INTO contacts (id, name, phone, normalized_phone, category, notes, created_at)
         VALUES (COALESCE((SELECT id FROM contacts WHERE normalized_phone = ?), NULL), ?, ?, ?, ?, ?, COALESCE((SELECT created_at FROM contacts WHERE normalized_phone = ?), ?))
-    """, (normalized, name.strip(), phone.strip(), normalized, category, notes.strip(), normalized, now), commit=True)
+    """,
+        (
+            normalized,
+            name.strip(),
+            phone.strip(),
+            normalized,
+            category,
+            notes.strip(),
+            normalized,
+            now,
+        ),
+        commit=True,
+    )
     log_event("info", "contact_saved", f"Saved contact {name}", {"phone": phone})
+
 
 def delete_contact(contact_id):
     execute("DELETE FROM contacts WHERE id = ?", (contact_id,), commit=True)
     log_event("info", "contact_deleted", f"Deleted contact #{contact_id}")
 
-def list_calls(limit=50):
-    rows = execute("SELECT * FROM calls ORDER BY started_at DESC LIMIT ?", (limit,), fetchall=True)
+
+def list_calls(limit=9999):
+    rows = execute(
+        "SELECT * FROM calls ORDER BY started_at DESC LIMIT ?", (limit,), fetchall=True
+    )
     calls = []
     for row in rows:
         item = dict(row)
@@ -219,12 +287,20 @@ def list_calls(limit=50):
         calls.append(item)
     return calls
 
-def list_messages(limit=50):
-    rows = execute("SELECT * FROM messages ORDER BY created_at DESC LIMIT ?", (limit,), fetchall=True)
+
+def list_messages(limit=9999):
+    rows = execute(
+        "SELECT * FROM messages ORDER BY created_at DESC LIMIT ?",
+        (limit,),
+        fetchall=True,
+    )
     return [dict(row) for row in rows]
 
-def list_events(limit=100):
-    rows = execute("SELECT * FROM events ORDER BY created_at DESC LIMIT ?", (limit,), fetchall=True)
+
+def list_events(limit=9999):
+    rows = execute(
+        "SELECT * FROM events ORDER BY created_at DESC LIMIT ?", (limit,), fetchall=True
+    )
     events = []
     for row in rows:
         item = dict(row)
@@ -235,11 +311,14 @@ def list_events(limit=100):
         events.append(item)
     return events
 
+
 def detect_emergency(text):
     return any(kw in (text or "").lower() for kw in EMERGENCY_KEYWORDS)
 
+
 def detect_spam(text):
     return any(kw in (text or "").lower() for kw in SPAM_KEYWORDS)
+
 
 def parse_json_response(content):
     if not content:
@@ -258,6 +337,7 @@ def parse_json_response(content):
     except json.JSONDecodeError:
         return None
 
+
 def ask_agent(user_text, interaction_type="command", contact=None, transcript=""):
     settings = load_settings()
     if CUSTOM_AI_AVAILABLE:
@@ -272,7 +352,7 @@ def ask_agent(user_text, interaction_type="command", contact=None, transcript=""
             )
         except Exception as e:
             logger.warning(f"Custom AI error: {e}")
-    
+
     # Fallback logic (from main.py)
     emergency = detect_emergency(user_text)
     spam = detect_spam(user_text)
@@ -285,47 +365,61 @@ def ask_agent(user_text, interaction_type="command", contact=None, transcript=""
         "is_spam": spam,
         "caller_intent": "general",
         "should_block": spam,
-        "provider": "fallback"
+        "provider": "fallback",
     }
+
 
 @app.route("/")
 def index():
     return render_template("index.html")
 
-@app.route('/static/<path:path>')
+
+@app.route("/static/<path:path>")
 def send_static(path):
     return app.send_static_file(path)
+
 
 @app.route("/iphone")
 def iphone():
     return render_template("iphone.html")
 
+
 @app.route("/health")
 def health():
     return jsonify({"status": "ok", "time": utc_now()})
+
 
 @app.route("/api/data")
 @app.route("/api/status")
 def api_status():
     settings = load_settings()
-    return jsonify({
-        "message": "ARIA Flask backend is ready",
-        "status": "running",
-        "mode": settings.get("mode", "PHONE_MODE"),
-        "agent_enabled": settings.get("agent_enabled", False)
-    })
+    return jsonify(
+        {
+            "message": "ARIA Flask backend is ready",
+            "status": "running",
+            "mode": settings.get("mode", "PHONE_MODE"),
+            "agent_enabled": settings.get("agent_enabled", False),
+        }
+    )
+
 
 @app.route("/api/dashboard")
 def api_dashboard():
     settings = load_settings()
-    return jsonify({
-        "status": "running",
-        "settings": settings,
-        "stats": {"calls_total": len(list_calls(1)), "messages_total": len(list_messages(1))},
-        "calls": list_calls(5),
-        "messages": list_messages(5),
-        "contacts": list_contacts()
-    })
+    return jsonify(
+        {
+            "status": "running",
+            "settings": settings,
+            "stats": {
+                "calls_total": len(list_calls(1)),
+                "messages_total": len(list_messages(1)),
+            },
+            "calls": list_calls(5),
+            "messages": list_messages(5),
+            "contacts": list_contacts(),
+        }
+    )
+
 
 @app.route("/api/contacts", methods=["GET", "POST"])
 def api_contacts():
@@ -335,22 +429,27 @@ def api_contacts():
     add_contact(data.get("name", ""), data.get("phone", ""))
     return jsonify(list_contacts())
 
+
 @app.route("/api/contacts/<int:contact_id>", methods=["DELETE"])
 def api_delete_contact(contact_id):
     delete_contact(contact_id)
     return jsonify(list_contacts())
 
+
 @app.route("/api/calls")
 def api_calls():
     return jsonify(list_calls())
+
 
 @app.route("/api/messages")
 def api_messages():
     return jsonify(list_messages())
 
+
 @app.route("/api/events")
 def api_events():
     return jsonify(list_events())
+
 
 @app.route("/ask", methods=["POST"])
 @app.route("/api/chat", methods=["POST"])
@@ -362,20 +461,30 @@ def api_chat():
     result = ask_agent(message, "command")
     return jsonify({"success": True, "response": result})
 
+
 @app.route("/api/test-ai", methods=["POST"])
 def api_test_ai():
     data = request.get_json() or {}
     result = ask_agent(data.get("message", ""), data.get("type", "command"))
     return jsonify({"success": True, "result": result})
 
+
 # Twilio webhook stubs (for future)
 @app.route("/incoming-call", methods=["POST"])
 def incoming_call():
-    return Response("<?xml version='1.0'?><Response><Say>Hello from ARIA</Say></Response>", mimetype="text/xml")
+    return Response(
+        "<?xml version='1.0'?><Response><Say>Hello from ARIA</Say></Response>",
+        mimetype="text/xml",
+    )
+
 
 @app.route("/incoming-sms", methods=["POST"])
 def incoming_sms():
-    return Response(MessagingResponse() if TWILIO_AVAILABLE else MessagingResponse(), mimetype="text/xml")
+    return Response(
+        MessagingResponse() if TWILIO_AVAILABLE else MessagingResponse(),
+        mimetype="text/xml",
+    )
+
 
 if __name__ == "__main__":
     init_db()

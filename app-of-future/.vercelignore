@@ -1,0 +1,19 @@
+# Exclude everything except api/ and flask_app/
+*
+
+# But include these:
+!api/
+!flask_app/
+!requirements.txt
+!vercel.json
+!.vercelignore
+
+# Exclude within flask_app
+flask_app/__pycache__/
+flask_app/*.pyc
+flask_app/.flaskenv
+flask_app/venv/
+flask_app_phase1/
+flask_app/app.py
+flask_app/free_ai_api.py
+flask_app/custom_free_ai.py

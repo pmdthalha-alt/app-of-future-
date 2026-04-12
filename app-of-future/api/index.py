@@ -1,13 +1,17 @@
 import os
 import sys
+from pathlib import Path
 
-base_path = os.path.dirname(os.path.abspath(__file__))
-flask_app_path = os.path.join(base_path, "..", "flask_app")
+base_path = Path(__file__).resolve().parent
+project_root = base_path.parent
+flask_app_path = str(project_root / "flask_app")
 sys.path.insert(0, flask_app_path)
+
+os.environ.setdefault("VERCEL", "1")
 
 from main import app
 
-app.template_folder = os.path.join(flask_app_path, "templates")
-app.static_folder = os.path.join(flask_app_path, "static")
+app.template_folder = str(Path(flask_app_path) / "templates")
+app.static_folder = str(Path(flask_app_path) / "static")
 
 handler = app

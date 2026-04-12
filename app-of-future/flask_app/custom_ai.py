@@ -2,9 +2,17 @@ import json
 import os
 import logging
 import requests
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+flask_app_dir = Path(__file__).resolve().parent
+project_dir = flask_app_dir.parent
+env_path = project_dir / ".env"
+
+if env_path.exists():
+    load_dotenv(env_path)
+else:
+    load_dotenv()
 
 logger = logging.getLogger(__name__)
 
@@ -18,8 +26,8 @@ def get_ai_response(
     agent_name="ARIA",
 ):
     """
-    100% FREE local AI engine for ARIA phone agent.
-    Tries: 1) LM Studio (local) 2) Ollama (local) 3) Free local AI 4) Rule-based fallback
+    AI engine for ARIA phone agent.
+    Tries: 1) OpenAI API 2) LM Studio (local) 3) Ollama (local) 4) Rule-based fallback
     """
 
     system_prompt = f"""You are {agent_name}, personal AI phone assistant for {user_name}.
@@ -47,6 +55,40 @@ Rules:
 - Block obvious spam calls/messages"""
 
     user_prompt = f"Interaction type: {interaction_type}\nMessage: {message}"
+
+    # Try OpenAI first (using API key from .env)
+    openai_key = os.getenv("OPENAI_API_KEY", "")
+    if openai_key and openai_key != "your_openai_api_key_here":
+        try:
+            response = requests.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {openai_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "gpt-4o-mini",
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": 0.3,
+                    "max_tokens": 2000,
+                },
+                timeout=30,
+            )
+            if response.status_code == 200:
+                content = response.json()["choices"][0]["message"]["content"]
+                result = parse_json_response(content)
+                if result:
+                    result["provider"] = "openai"
+                    return result
+            else:
+                logger.warning(
+                    f"OpenAI API error: {response.status_code} - {response.text}"
+                )
+        except requests.RequestException as e:
+            logger.warning(f"OpenAI request error: {e}")
 
     # Try LM Studio first (free local AI - best option)
     lm_studio_url = os.getenv(
