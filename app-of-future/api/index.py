@@ -9,3 +9,5 @@ from main import app
 
 app.template_folder = os.path.join(flask_app_path, "templates")
 app.static_folder = os.path.join(flask_app_path, "static")
+
+handler = app
