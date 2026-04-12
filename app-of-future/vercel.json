@@ -1,18 +1,12 @@
 {
   "build": {
-    "command": "pip install -r requirements.txt",
+    "command": "pip install -r flask_app/requirements.txt",
     "env": {
-      "FLASK_APP": "flask_app/main.py"
+      "FLASK_APP": "vercel_app:app"
     }
   },
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "/flask_app/main.py"
-    }
-  ],
   "functions": {
-    "/flask_app/main.py": {
+    "vercel_app.py": {
       "runtime": "python3.10"
     }
   }
