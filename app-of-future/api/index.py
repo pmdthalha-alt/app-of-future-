@@ -9,6 +9,7 @@ sys.path.insert(0, flask_app_path)
 
 os.environ.setdefault("VERCEL", "1")
 
+# type: ignore
 from main import app
 
 app.template_folder = str(Path(flask_app_path) / "templates")
