@@ -1,34 +1,40 @@
-emalf# ARIA 24/7 AI Agent TODO
-Status: 🚀 In Progress
+# ARIA Phone Agent Fix & Cleanup Plan
+## Current Working Directory: app-of-future/
 
-## 1. ✅ Add SMS Handling to aria_server.py
-   - /incoming-sms Twilio webhook
-   - LLM analyze text -> auto-reply SMS
-   - Log to call_log as messages
+### Step 1: Fix Core Flask App (Priority: HIGH) ✅
+- [x] Fix `flask_app/app.py` syntax errors (duplicate `get_aria_response`)
+- [x] Merge `flask_app/main.py` logic into `app.py` (all /api/ endpoints, DB)
+- [x] Create stub `flask_app/custom_ai.py` for imports
+- [x] Test-ready: Backend now has all APIs + DB
 
-## 2. ✅ Add Stop Button Endpoint
-## 2. [ ] Add Stop Button Endpoint
-   - UI button integration
+### Step 2: Fix Frontend & APIs (Priority: HIGH) 🔄
+- [ ] Align `templates/index.html` & `static/js/app.js` with working APIs
+- [ ] Delete/merge duplicate `static/script.js`
+- [ ] Test all APIs: /api/data, /api/dashboard, /api/contacts, /ask
+- [ ] Fix JS fetches to match backend
 
-## 3. ✅ 24/7 Daemon Scripts
-   - PM2 for Node.js (in start_node_server.bat)
-   - /shutdown graceful stop
-   - start_agent.bat master launcher
-   - UI button integration
+### Step 3: Local AI Integration (Priority: MEDIUM)
+- [ ] Configure .flaskenv for Ollama/LM Studio (localhost)
+- [ ] Test AI responses via /api/test-ai
+- [ ] Ignore ai-system/ for now (separate project)
 
-## 3. [ ] 24/7 Daemon Scripts
-   - PM2 for Node.js
-   - nohup for aria_server.py
-   - start_agent.bat master launcher
+### Step 4: File Organization (Priority: LOW)
+- [ ] Remove `flask_app_phase1/` (old/duplicate)
+- [ ] Organize root scripts/*.bat → clean startup
+- [ ] Update README.md with simple RUN instructions
 
-## 4. [ ] UI Updates
-   - Stop button in index.html
-   - SMS logs display
+### Step 5: Test Full Flow
+- [ ] Start Flask → verify dashboard loads without errors
+- [ ] Test agent toggle, contact add, AI chat
+- [ ] curl /api/shortcut/status etc.
 
-## 5. [ ] Test & Docs
-   - Update API.md
-   - Test Twilio SMS webhook
-   - Full integration test
+### Commands to Run:
+```
+cd app-of-future/flask_app
+pip install -r requirements.txt
+flask run
+```
+Open: http://localhost:5000
 
-**Next: Step 1** - Read aria_server.py again? No, have content. Add SMS route.
+*Progress will be updated after each step.*
 

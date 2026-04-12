@@ -1,13 +1,8 @@
 {
   "build": {
-    "command": "pip install -r flask_app/requirements.txt",
+    "command": "pip install -r app-of-future/flask_app/requirements.txt",
     "env": {
       "FLASK_APP": "vercel_app:app"
-    }
-  },
-  "functions": {
-    "vercel_app.py": {
-      "runtime": "python3.10"
     }
   }
 }
