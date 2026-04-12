@@ -1,6 +1,6 @@
-import sys
 import os
+import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "flask_app"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "app-of-future"))
 
-from main import app as application
+from flask_app.main import app as application
