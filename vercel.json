@@ -21,11 +21,11 @@
     },
     {
       "src": "/",
-      "dest": "index.html"
+      "dest": "app-of-future/index.html"
     },
     {
       "src": "/(.*)",
-      "dest": "$1"
+      "dest": "app-of-future/$1"
     }
   ],
   "cleanUrls": true,
