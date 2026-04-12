@@ -1,13 +1,15 @@
 import os
 import sys
 
-CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
-FLASK_APP_PATH = os.path.join(PROJECT_ROOT, "app-of-future", "flask_app")
+base_path = os.path.dirname(os.path.abspath(__file__))
+flask_app_path = os.path.join(base_path, "app-of-future", "flask_app")
 
-sys.path.insert(0, FLASK_APP_PATH)
+sys.path.insert(0, flask_app_path)
 
 from main import app as application
 
+application.template_folder = os.path.join(flask_app_path, "templates")
+application.static_folder = os.path.join(flask_app_path, "static")
+
 if __name__ == "__main__":
-    application.run(host="0.0.0.0", port=5000)
+    application.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))

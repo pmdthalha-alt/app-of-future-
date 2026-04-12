@@ -2,10 +2,5 @@
   "build": {
     "command": "pip install -r app-of-future/flask_app/requirements.txt"
   },
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "/api/vercel_app.py"
-    }
-  ]
+  "framework": "flask"
 }

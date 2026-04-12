@@ -30,7 +30,11 @@ PROJECT_DIR = APP_DIR.parent
 DATA_DIR = PROJECT_DIR / "data"
 DB_PATH = DATA_DIR / "aria_main.db"
 
-load_dotenv(PROJECT_DIR / ".env")
+env_path = PROJECT_DIR / ".env"
+if env_path.exists():
+    load_dotenv(env_path)
+else:
+    load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
