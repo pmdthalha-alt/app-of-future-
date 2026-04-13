@@ -135,8 +135,17 @@ def json_dumps(value):
 
 
 def connect_db():
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH, timeout=10)
+    db_target = DB_PATH
+
+    if isinstance(DB_PATH, Path):
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        db_target = str(DB_PATH)
+    elif isinstance(DB_PATH, str) and DB_PATH not in {"", ":memory:"}:
+        db_path = Path(DB_PATH)
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        db_target = str(db_path)
+
+    connection = sqlite3.connect(db_target, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA journal_mode=WAL")
     return connection

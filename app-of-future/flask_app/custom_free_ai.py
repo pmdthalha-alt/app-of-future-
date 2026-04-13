@@ -20,6 +20,7 @@ import json
 import re
 import os
 import sqlite3
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from collections import deque
@@ -28,7 +29,10 @@ app = Flask(__name__)
 CORS(app)
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+if os.getenv("VERCEL") == "1":
+    DATA_DIR = Path(tempfile.gettempdir()) / "aria_data"
+else:
+    DATA_DIR = BASE_DIR / "data"
 MEMORY_DB = DATA_DIR / "ai_memory.db"
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)

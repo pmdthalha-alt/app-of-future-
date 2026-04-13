@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Personal Autonomous AI Communication Assistant</title>
+    <title>ARIA Assistant</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -13,9 +13,9 @@
     <div class="app-shell">
         <header class="topbar">
             <div>
-                <p class="eyebrow">Personal Autonomous AI Communication Assistant</p>
-                <h1>ARIA Personal OS Console</h1>
-                <p class="subtitle">Local-first assistant for chat, calls, SMS, email, memory, and voice.</p>
+                <p class="eyebrow">Your Personal AI Assistant</p>
+                <h1>ARIA Assistant</h1>
+                <p class="subtitle">Simple control panel. Tell ARIA what to do and it handles messages, calls, and email.</p>
             </div>
             <div class="topbar-actions">
                 <div id="agent-chip" class="chip chip-off">Agent OFF</div>
@@ -26,20 +26,20 @@
 
         <main class="grid">
             <section class="card stats-card">
-                <h2>System Snapshot</h2>
+                <h2>Quick Overview</h2>
                 <div class="stats-grid">
                     <div class="stat"><span class="stat-label">Calls</span><strong id="calls-total">0</strong></div>
                     <div class="stat"><span class="stat-label">Messages</span><strong id="messages-total">0</strong></div>
                     <div class="stat"><span class="stat-label">Emails</span><strong id="emails-total">0</strong></div>
-                    <div class="stat"><span class="stat-label">Memory Entries</span><strong id="memory-total">0</strong></div>
+                    <div class="stat"><span class="stat-label">Saved Memory</span><strong id="memory-total">0</strong></div>
                     <div class="stat"><span class="stat-label">Blocked</span><strong id="blocked-total">0</strong></div>
                     <div class="stat"><span class="stat-label">Emergencies</span><strong id="emergencies-total">0</strong></div>
                 </div>
             </section>
 
             <section class="card voice-card">
-                <h2>Voice + Command Hub</h2>
-                <p class="hint">Speak naturally like you do on iPhone, or type commands for ARIA.</p>
+                <h2>Talk To ARIA</h2>
+                <p class="hint">Speak or type naturally. ARIA answers in your style.</p>
                 <textarea id="voice-input" rows="4" placeholder="Example: If mom texts, answer quickly and friendly."></textarea>
                 <div class="btn-row">
                     <button id="listen-btn" class="btn btn-primary">Start Listening</button>
@@ -75,8 +75,8 @@
             </section>
 
             <section class="card ingestion-card">
-                <h2>Unified Inbox Processor</h2>
-                <p class="hint">Feed any incoming communication to ARIA using your custom API.</p>
+                <h2>Process New Message</h2>
+                <p class="hint">Paste any incoming message/call/email and ARIA decides what to do.</p>
                 <div class="form-grid">
                     <label>Channel
                         <select id="ingest-channel">
@@ -108,8 +108,8 @@
             </section>
 
             <section class="card profile-card">
-                <h2>Personality Studio</h2>
-                <p class="hint">Teach ARIA how to sound like you.</p>
+                <h2>Your Communication Style</h2>
+                <p class="hint">Set how ARIA should sound when replying for you.</p>
                 <div class="form-grid">
                     <label>Tone
                         <select id="personality-tone">
@@ -129,8 +129,8 @@
             </section>
 
             <section class="card decision-card">
-                <h2>Decision Engine</h2>
-                <p class="hint">Control when ARIA should auto-respond versus wait for your approval.</p>
+                <h2>Auto-Reply Rules</h2>
+                <p class="hint">Choose when ARIA replies automatically and when it waits for you.</p>
                 <div class="toggle-grid">
                     <label class="inline"><input id="decision-auto-chat" type="checkbox"> Auto reply chat</label>
                     <label class="inline"><input id="decision-auto-sms" type="checkbox"> Auto reply SMS</label>
@@ -143,7 +143,7 @@
             </section>
 
             <section class="card settings-card">
-                <h2>Core Settings</h2>
+                <h2>Main Settings</h2>
                 <div class="form-grid">
                     <label class="inline"><input id="agent-enabled" type="checkbox"> Enable assistant</label>
                     <label>Owner Name<input id="user-name" type="text"></label>
@@ -164,7 +164,7 @@
             </section>
 
             <section class="card memory-card">
-                <h2>Memory Explorer</h2>
+                <h2>Conversation Memory</h2>
                 <div class="memory-controls">
                     <input id="memory-participant" type="text" placeholder="Filter by participant (optional)">
                     <select id="memory-channel">
@@ -187,7 +187,7 @@
             </section>
 
             <section class="card timeline-card">
-                <h2>Live Communication Timeline</h2>
+                <h2>Recent Activity</h2>
                 <div id="timeline-list" class="timeline-list"></div>
             </section>
 
@@ -207,17 +207,9 @@
             </section>
 
             <section class="card logs-card">
-                <h2>Events + Custom API</h2>
+                <h2>System Activity</h2>
                 <div id="events-list" class="events"></div>
-                <div class="api-doc-box">
-                    <p><strong>Custom API v1:</strong></p>
-                    <p><code>POST /api/v1/inbox</code> (process incoming chat/sms/email/call)</p>
-                    <p><code>POST /api/v1/command</code> (direct command to assistant)</p>
-                    <p><code>GET /api/v1/overview</code> (full status + timeline)</p>
-                    <p><code>GET/POST /api/v1/personality</code> (communication style)</p>
-                    <p><code>GET/POST /api/v1/decision-engine</code> (auto response logic)</p>
-                    <p><code>GET /api/v1/memory</code> (conversation memory)</p>
-                </div>
+                <p class="hint">If something fails, this section shows what happened.</p>
             </section>
         </main>
     </div>
