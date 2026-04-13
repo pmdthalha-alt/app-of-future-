@@ -391,7 +391,7 @@ def extract_entities(message):
         entities["time"] = f"{match.group(1)}:{match.group(2)}"
 
     company_patterns = [
-        r"(?:from|at|with) (\w+(?:\s+\w+)?",
+        r"(?:from|at|with) (\w+(?:\s+\w+)?)",
         r"(\w+)\s+(?:company|corp|business)",
     ]
     for pattern in company_patterns:

@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import sqlite3
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -40,7 +41,7 @@ else:
     load_dotenv()
 
 if os.getenv("VERCEL") == "1":
-    DB_PATH = ":memory:"
+    DB_PATH = Path(tempfile.gettempdir()) / "aria_main.db"
 
 app = Flask(__name__)
 CORS(app)
@@ -94,6 +95,25 @@ DEFAULT_SETTINGS = {
     "save_recordings": True,
     "screen_calls": True,
     "notify_on_emergency": True,
+    "personality_profile": {
+        "tone": "casual",
+        "concise": True,
+        "allow_slang": True,
+        "avoid_robotic": True,
+        "style_notes": "Sound like Mohammed: casual, direct, warm, and natural.",
+    },
+    "decision_engine": {
+        "auto_reply_chat": True,
+        "auto_reply_sms": True,
+        "auto_reply_email": False,
+        "auto_reply_call": True,
+        "urgent_always_notify": True,
+        "human_override_on_urgent": True,
+    },
+    "privacy": {
+        "local_only_mode": True,
+        "external_ai_enabled": False,
+    },
 }
 
 
@@ -230,6 +250,45 @@ def init_db():
                 classification TEXT NOT NULL DEFAULT 'unknown',
                 blocked INTEGER NOT NULL DEFAULT 0,
                 emergency INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS email_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email_id TEXT UNIQUE,
+                sender_email TEXT NOT NULL,
+                sender_name TEXT NOT NULL DEFAULT '',
+                subject TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL,
+                ai_reply TEXT NOT NULL DEFAULT '',
+                classification TEXT NOT NULL DEFAULT 'unknown',
+                blocked INTEGER NOT NULL DEFAULT 0,
+                emergency INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS memory_entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                channel TEXT NOT NULL,
+                direction TEXT NOT NULL,
+                participant TEXT NOT NULL,
+                subject TEXT NOT NULL DEFAULT '',
+                content TEXT NOT NULL,
+                intent TEXT NOT NULL DEFAULT 'general',
+                classification TEXT NOT NULL DEFAULT 'normal',
+                action TEXT NOT NULL DEFAULT 'end',
+                reply TEXT NOT NULL DEFAULT '',
+                meta_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS decision_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                participant TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                preference_key TEXT NOT NULL,
+                preference_value TEXT NOT NULL,
+                weight REAL NOT NULL DEFAULT 1.0,
                 created_at TEXT NOT NULL
             );
 
@@ -438,6 +497,186 @@ def list_messages(limit=9999):
     return [dict(row) for row in rows]
 
 
+def save_email_message(
+    email_id,
+    sender_email,
+    body,
+    sender_name="",
+    subject="",
+    ai_reply="",
+    classification="unknown",
+    blocked=False,
+    emergency=False,
+):
+    execute(
+        """
+        INSERT OR REPLACE INTO email_messages (
+            id, email_id, sender_email, sender_name, subject, body,
+            ai_reply, classification, blocked, emergency, created_at
+        )
+        VALUES (
+            COALESCE((SELECT id FROM email_messages WHERE email_id = ?), NULL),
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT created_at FROM email_messages WHERE email_id = ?), ?)
+        )
+        """,
+        (
+            email_id,
+            email_id,
+            sender_email,
+            sender_name,
+            subject,
+            body,
+            ai_reply,
+            classification,
+            1 if blocked else 0,
+            1 if emergency else 0,
+            email_id,
+            utc_now(),
+        ),
+        commit=True,
+    )
+
+
+def list_email_messages(limit=9999):
+    rows = execute(
+        """
+        SELECT *
+        FROM email_messages
+        ORDER BY created_at DESC
+        LIMIT ?
+        """,
+        (limit,),
+        fetchall=True,
+    )
+    return [dict(row) for row in rows]
+
+
+def save_memory_entry(
+    channel,
+    direction,
+    participant,
+    content,
+    subject="",
+    intent="general",
+    classification="normal",
+    action="end",
+    reply="",
+    meta=None,
+):
+    execute(
+        """
+        INSERT INTO memory_entries (
+            channel, direction, participant, subject, content, intent,
+            classification, action, reply, meta_json, created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            channel,
+            direction,
+            participant or "unknown",
+            subject or "",
+            content or "",
+            intent or "general",
+            classification or "normal",
+            action or "end",
+            reply or "",
+            json_dumps(meta or {}),
+            utc_now(),
+        ),
+        commit=True,
+    )
+
+
+def list_memory_entries(limit=200, participant=None, channel=None):
+    query = """
+        SELECT *
+        FROM memory_entries
+    """
+    clauses = []
+    params = []
+
+    if participant:
+        clauses.append("participant = ?")
+        params.append(participant)
+    if channel:
+        clauses.append("channel = ?")
+        params.append(channel)
+
+    if clauses:
+        query += " WHERE " + " AND ".join(clauses)
+
+    query += " ORDER BY created_at DESC LIMIT ?"
+    params.append(limit)
+
+    rows = execute(query, tuple(params), fetchall=True)
+    items = []
+    for row in rows:
+        item = dict(row)
+        try:
+            item["meta"] = json.loads(item.get("meta_json") or "{}")
+        except json.JSONDecodeError:
+            item["meta"] = {}
+        items.append(item)
+    return items
+
+
+def save_decision_feedback(
+    participant,
+    channel,
+    preference_key,
+    preference_value,
+    weight=1.0,
+):
+    execute(
+        """
+        INSERT INTO decision_feedback (
+            participant, channel, preference_key, preference_value, weight, created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            participant or "unknown",
+            channel or "general",
+            preference_key or "style",
+            preference_value or "",
+            float(weight or 1.0),
+            utc_now(),
+        ),
+        commit=True,
+    )
+
+
+def list_decision_feedback(limit=100, participant=None):
+    query = """
+        SELECT *
+        FROM decision_feedback
+    """
+    params = []
+    if participant:
+        query += " WHERE participant = ?"
+        params.append(participant)
+    query += " ORDER BY created_at DESC LIMIT ?"
+    params.append(limit)
+    rows = execute(query, tuple(params), fetchall=True)
+    return [dict(row) for row in rows]
+
+
+def summarize_recent_memory(participant=None, limit=8):
+    entries = list_memory_entries(limit=limit, participant=participant)
+    if not entries:
+        return "No recent memory."
+    lines = []
+    for item in reversed(entries):
+        channel = (item.get("channel") or "chat").upper()
+        direction = item.get("direction") or "incoming"
+        snippet = (item.get("content") or "").strip().replace("\n", " ")
+        if len(snippet) > 96:
+            snippet = snippet[:93] + "..."
+        lines.append(f"{channel} {direction}: {snippet}")
+    return "\n".join(lines)
+
+
 def list_events(limit=9999):
     rows = execute(
         """
@@ -458,6 +697,66 @@ def list_events(limit=9999):
             item["details"] = {}
         events.append(item)
     return events
+
+
+def unified_timeline(calls, messages, emails, events, limit=40):
+    feed = []
+
+    for call in calls:
+        feed.append(
+            {
+                "channel": "call",
+                "timestamp": call.get("started_at") or "",
+                "title": call.get("caller_name") or call.get("caller_number") or "Call",
+                "summary": call.get("ai_summary")
+                or (call.get("transcript") or "No transcript yet.")[:240],
+                "classification": call.get("status") or "received",
+                "blocked": bool(call.get("blocked")),
+            }
+        )
+
+    for message in messages:
+        feed.append(
+            {
+                "channel": "sms",
+                "timestamp": message.get("created_at") or "",
+                "title": message.get("sender_name")
+                or message.get("sender_number")
+                or "Message",
+                "summary": message.get("ai_reply") or (message.get("body") or "")[:240],
+                "classification": message.get("classification") or "unknown",
+                "blocked": bool(message.get("blocked")),
+            }
+        )
+
+    for email in emails:
+        subject = (email.get("subject") or "").strip()
+        sender = email.get("sender_name") or email.get("sender_email") or "Email"
+        feed.append(
+            {
+                "channel": "email",
+                "timestamp": email.get("created_at") or "",
+                "title": f"{sender} - {subject}" if subject else sender,
+                "summary": email.get("ai_reply") or (email.get("body") or "")[:240],
+                "classification": email.get("classification") or "unknown",
+                "blocked": bool(email.get("blocked")),
+            }
+        )
+
+    for event in events:
+        feed.append(
+            {
+                "channel": "system",
+                "timestamp": event.get("created_at") or "",
+                "title": event.get("event_type") or "event",
+                "summary": event.get("message") or "",
+                "classification": event.get("level") or "info",
+                "blocked": False,
+            }
+        )
+
+    feed.sort(key=lambda item: item.get("timestamp") or "", reverse=True)
+    return feed[:limit]
 
 
 def detect_emergency(text):
@@ -710,43 +1009,222 @@ def normalize_agent_result(
     return normalized
 
 
+def apply_personality_style(reply, settings, channel="chat", contact_name=""):
+    text = (reply or "").strip()
+    if not text:
+        return text
+
+    profile = settings.get("personality_profile", {})
+    tone = (profile.get("tone") or "casual").lower()
+    concise = bool(profile.get("concise", True))
+    allow_slang = bool(profile.get("allow_slang", True))
+    avoid_robotic = bool(profile.get("avoid_robotic", True))
+
+    if avoid_robotic:
+        replacements = {
+            "I will": "I'll",
+            "I have": "I've",
+            "do not": "don't",
+            "cannot": "can't",
+            "I am": "I'm",
+            "Thank you.": "Thanks.",
+        }
+        for old, new in replacements.items():
+            text = text.replace(old, new)
+
+    if concise:
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+        if len(sentences) > 2:
+            text = " ".join(sentences[:2])
+        if len(text) > 180:
+            text = text[:177].rstrip() + "..."
+
+    if tone == "casual" and allow_slang and channel in {"sms", "chat", "command"}:
+        if "message received" in text.lower():
+            text = "Got it. I saved your message."
+        elif "i'll make sure" in text.lower():
+            text = text.replace("I'll make sure", "Got you, I'll make sure")
+
+    if contact_name and channel in {"sms", "chat"} and not text.lower().startswith("hey "):
+        text = f"Hey {contact_name}, {text[0].lower() + text[1:]}" if len(text) > 1 else text
+
+    return text
+
+
+def should_auto_respond(channel, settings):
+    decision = settings.get("decision_engine", {})
+    mapping = {
+        "chat": decision.get("auto_reply_chat", True),
+        "command": decision.get("auto_reply_chat", True),
+        "sms": decision.get("auto_reply_sms", True),
+        "email": decision.get("auto_reply_email", False),
+        "call": decision.get("auto_reply_call", True),
+        "notification": decision.get("auto_reply_chat", False),
+    }
+    return bool(mapping.get(channel, True))
+
+
+def enrich_agent_result(result, settings, channel, contact=None):
+    enriched = dict(result or {})
+    contact_name = contact.get("name") if contact else ""
+    enriched["reply"] = apply_personality_style(
+        enriched.get("reply", ""),
+        settings=settings,
+        channel=channel,
+        contact_name=contact_name,
+    )
+
+    if not should_auto_respond(channel, settings):
+        enriched["auto_respond"] = False
+        enriched["action"] = "review"
+    else:
+        enriched["auto_respond"] = True
+
+    if enriched.get("classification") == "urgent" and settings.get("decision_engine", {}).get(
+        "human_override_on_urgent", True
+    ):
+        enriched["auto_respond"] = False
+        enriched["action"] = "review_urgent"
+
+    return enriched
+
+
+def process_communication_event(
+    channel,
+    participant,
+    content,
+    subject="",
+    external_id="",
+    sender_name="",
+    contact=None,
+    metadata=None,
+):
+    interaction_type = "command"
+    if channel == "sms":
+        interaction_type = "sms"
+    elif channel == "call":
+        interaction_type = "call"
+
+    participant_display = participant or "unknown"
+    incoming_text = (content or "").strip()
+    if subject:
+        incoming_text = f"Subject: {subject}\n{incoming_text}".strip()
+
+    result = ask_agent(
+        incoming_text,
+        interaction_type=interaction_type,
+        contact=contact,
+        transcript=summarize_recent_memory(participant=participant_display, limit=6),
+    )
+
+    save_memory_entry(
+        channel=channel,
+        direction="incoming",
+        participant=participant_display,
+        subject=subject,
+        content=content,
+        intent=result.get("caller_intent", "general"),
+        classification=result.get("classification", "normal"),
+        action=result.get("action", "end"),
+        reply=result.get("reply", ""),
+        meta={
+            "external_id": external_id,
+            "sender_name": sender_name,
+            "metadata": metadata or {},
+        },
+    )
+
+    if result.get("reply"):
+        save_memory_entry(
+            channel=channel,
+            direction="outgoing",
+            participant=participant_display,
+            subject=subject,
+            content=result.get("reply", ""),
+            intent=result.get("caller_intent", "general"),
+            classification=result.get("classification", "normal"),
+            action=result.get("action", "end"),
+            reply=result.get("reply", ""),
+            meta={"generated_by": "aria"},
+        )
+
+    return result
+
+
 def ask_agent(user_text, interaction_type="command", contact=None, transcript=""):
     settings = load_settings()
+    contact_phone = contact.get("phone") if contact else ""
+    contact_name = contact.get("name") if contact else ""
+    channel = {
+        "command": "command",
+        "sms": "sms",
+        "call": "call",
+    }.get(interaction_type, "chat")
+    external_mode = os.getenv("ARIA_EXTERNAL_AI_MODE", "0").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
-    # Try custom_ai first (has LM Studio and Ollama support)
+    # Default path: local/offline AI only (fast and no paid dependencies).
     try:
-        from custom_ai import get_ai_response
+        from custom_free_ai import process_ai_request as process_custom_free_ai
 
-        phone = contact.get("phone") if contact else ""
-
-        return get_ai_response(
+        result = process_custom_free_ai(
             message=user_text,
             interaction_type=interaction_type,
             known_contact=bool(contact),
-            contact_name=contact.get("name") if contact else "",
+            contact_name=contact_name,
             user_name=settings.get("user_name", "Mohammed"),
             agent_name=settings.get("agent_name", "ARIA"),
+            phone_number=contact_phone,
         )
+        return enrich_agent_result(result, settings, channel, contact=contact)
     except ImportError:
         pass
+    except Exception as error:
+        logger.warning("custom_free_ai failed, falling back: %s", error)
 
-    # Fallback to free_ai_api (rule-based)
     try:
         from free_ai_api import process_ai_request
 
-        return process_ai_request(
+        result = process_ai_request(
             message=user_text,
             interaction_type=interaction_type,
             known_contact=bool(contact),
-            contact_name=contact.get("name") if contact else "",
+            contact_name=contact_name,
             user_name=settings.get("user_name", "Mohammed"),
             agent_name=settings.get("agent_name", "ARIA"),
         )
+        return enrich_agent_result(result, settings, channel, contact=contact)
     except ImportError:
         pass
+    except Exception as error:
+        logger.warning("free_ai_api failed, falling back: %s", error)
+
+    # Optional path: external connectors (only when explicitly enabled).
+    if external_mode:
+        try:
+            from custom_ai import get_ai_response
+
+            result = get_ai_response(
+                message=user_text,
+                interaction_type=interaction_type,
+                known_contact=bool(contact),
+                contact_name=contact_name,
+                user_name=settings.get("user_name", "Mohammed"),
+                agent_name=settings.get("agent_name", "ARIA"),
+            )
+            return enrich_agent_result(result, settings, channel, contact=contact)
+        except ImportError:
+            pass
+        except Exception as error:
+            logger.warning("custom_ai failed while external mode enabled: %s", error)
 
     # Final fallback: rule-based
-    return {
+    return enrich_agent_result(
+        {
         "reply": "Message saved.",
         "action": "end",
         "summary": user_text[:120],
@@ -756,7 +1234,11 @@ def ask_agent(user_text, interaction_type="command", contact=None, transcript=""
         "caller_intent": "general",
         "should_block": False,
         "provider": "fallback",
-    }
+        },
+        settings,
+        channel,
+        contact=contact,
+    )
 
 
 def get_twilio_client():
@@ -807,11 +1289,14 @@ def dashboard_payload():
     settings = load_settings()
     calls = list_calls()
     messages = list_messages()
+    emails = list_email_messages()
+    memory = list_memory_entries(limit=500)
     events = list_events()
     contacts = list_contacts()
 
     blocked_calls = sum(1 for item in calls if item.get("blocked"))
     blocked_messages = sum(1 for item in messages if item.get("blocked"))
+    blocked_emails = sum(1 for item in emails if item.get("blocked"))
 
     return {
         "status": "running",
@@ -834,16 +1319,23 @@ def dashboard_payload():
         "stats": {
             "calls_total": len(calls),
             "messages_total": len(messages),
+            "emails_total": len(emails),
+            "memory_total": len(memory),
             "contacts_total": len(contacts),
             "blocked_calls": blocked_calls,
             "blocked_messages": blocked_messages,
+            "blocked_emails": blocked_emails,
             "emergencies": sum(1 for item in calls if item.get("emergency"))
-            + sum(1 for item in messages if item.get("emergency")),
+            + sum(1 for item in messages if item.get("emergency"))
+            + sum(1 for item in emails if item.get("emergency")),
         },
         "calls": calls,
         "messages": messages,
+        "emails": emails,
+        "memory": memory[:120],
         "contacts": contacts,
         "events": events,
+        "timeline": unified_timeline(calls, messages, emails, events),
     }
 
 
@@ -856,7 +1348,8 @@ def shortcut_summary_payload():
         f"Agent {'ON' if data['settings']['agent_enabled'] else 'OFF'}",
         f"Calls: {data['stats']['calls_total']}",
         f"Messages: {data['stats']['messages_total']}",
-        f"Blocked: {data['stats']['blocked_calls'] + data['stats']['blocked_messages']}",
+        f"Emails: {data['stats']['emails_total']}",
+        f"Blocked: {data['stats']['blocked_calls'] + data['stats']['blocked_messages'] + data['stats']['blocked_emails']}",
     ]
 
     if latest_call:
@@ -866,6 +1359,11 @@ def shortcut_summary_payload():
     if latest_message:
         summary_lines.append(
             f"Latest text: {latest_message.get('sender_name') or latest_message.get('sender_number')} ({latest_message.get('classification')})"
+        )
+    latest_email = data["emails"][0] if data["emails"] else None
+    if latest_email:
+        summary_lines.append(
+            f"Latest email: {latest_email.get('sender_name') or latest_email.get('sender_email')} ({latest_email.get('classification')})"
         )
 
     return {
@@ -975,7 +1473,13 @@ def api_shortcut_command():
     if not command:
         return jsonify({"ok": False, "error": "Command is required."}), 400
 
-    result = ask_agent(command, interaction_type="command")
+    result = process_communication_event(
+        channel="command",
+        participant="shortcut",
+        content=command,
+        subject="shortcut_command",
+        metadata={"source": "shortcut"},
+    )
     log_event("info", "shortcut_command", f"Shortcut command: {command}")
 
     lowered = command.lower()
@@ -1051,6 +1555,349 @@ def api_messages():
     return jsonify(list_messages())
 
 
+@app.route("/api/events")
+def api_events():
+    return jsonify(list_events())
+
+
+@app.route("/api/emails", methods=["GET", "POST"])
+def api_emails():
+    if request.method == "GET":
+        return jsonify(list_email_messages())
+
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    sender_email = (data.get("sender_email") or data.get("from") or "").strip()
+    sender_name = (data.get("sender_name") or "").strip()
+    subject = (data.get("subject") or "").strip()
+    body = (data.get("body") or data.get("message") or "").strip()
+    email_id = (data.get("email_id") or "").strip() or f"email-{datetime.utcnow().timestamp()}"
+
+    if not sender_email:
+        return jsonify({"success": False, "error": "sender_email is required"}), 400
+    if not body and not subject:
+        return jsonify({"success": False, "error": "Email body or subject is required"}), 400
+
+    result = process_communication_event(
+        channel="email",
+        participant=sender_email,
+        content=body,
+        subject=subject,
+        external_id=email_id,
+        sender_name=sender_name,
+        metadata={"source": "api_emails_legacy"},
+    )
+
+    save_email_message(
+        email_id=email_id,
+        sender_email=sender_email,
+        sender_name=sender_name,
+        subject=subject,
+        body=body,
+        ai_reply=result.get("reply", ""),
+        classification=result.get("classification", "normal"),
+        blocked=bool(result.get("should_block", False)),
+        emergency=bool(result.get("is_emergency", False)),
+    )
+
+    log_event(
+        "info",
+        "email_processed",
+        f"Processed email from {sender_email}",
+        {"subject": subject, "classification": result.get("classification", "normal")},
+    )
+
+    return jsonify({"success": True, "result": result})
+
+
+@app.route("/api/communications/overview")
+def api_communications_overview():
+    payload = dashboard_payload()
+    return jsonify(
+        {
+            "ok": True,
+            "stats": payload["stats"],
+            "settings": {
+                "agent_enabled": payload["settings"]["agent_enabled"],
+                "mode": payload["settings"]["mode"],
+                "user_name": payload["settings"]["user_name"],
+                "agent_name": payload["settings"]["agent_name"],
+            },
+            "timeline": payload["timeline"][:40],
+            "latest": {
+                "call": payload["calls"][0] if payload["calls"] else None,
+                "sms": payload["messages"][0] if payload["messages"] else None,
+                "email": payload["emails"][0] if payload["emails"] else None,
+                "event": payload["events"][0] if payload["events"] else None,
+            },
+        }
+    )
+
+
+@app.route("/api/v1/health")
+def api_v1_health():
+    settings = load_settings()
+    return jsonify(
+        {
+            "ok": True,
+            "service": "personal-autonomous-ai-communication-assistant",
+            "time": utc_now(),
+            "agent_enabled": bool(settings.get("agent_enabled")),
+            "local_only_mode": bool(settings.get("privacy", {}).get("local_only_mode", True)),
+        }
+    )
+
+
+@app.route("/api/v1/settings", methods=["GET", "POST"])
+def api_v1_settings():
+    if request.method == "GET":
+        return jsonify({"ok": True, "settings": load_settings()})
+
+    updates = request.get_json(silent=True) or {}
+    updated = save_settings(updates)
+    log_event("info", "settings_saved_v1", "Updated v1 settings", updates)
+    return jsonify({"ok": True, "settings": updated})
+
+
+@app.route("/api/v1/personality", methods=["GET", "POST"])
+def api_v1_personality():
+    settings = load_settings()
+    if request.method == "GET":
+        return jsonify({"ok": True, "personality_profile": settings.get("personality_profile", {})})
+
+    data = request.get_json(silent=True) or {}
+    profile = recursive_merge(settings.get("personality_profile", {}), data)
+    updated = save_settings({"personality_profile": profile})
+    log_event("info", "personality_updated", "Updated personality profile", profile)
+    return jsonify({"ok": True, "personality_profile": updated.get("personality_profile", {})})
+
+
+@app.route("/api/v1/decision-engine", methods=["GET", "POST"])
+def api_v1_decision_engine():
+    settings = load_settings()
+    if request.method == "GET":
+        return jsonify({"ok": True, "decision_engine": settings.get("decision_engine", {})})
+
+    data = request.get_json(silent=True) or {}
+    profile = recursive_merge(settings.get("decision_engine", {}), data)
+    updated = save_settings({"decision_engine": profile})
+    log_event("info", "decision_engine_updated", "Updated decision engine profile", profile)
+    return jsonify({"ok": True, "decision_engine": updated.get("decision_engine", {})})
+
+
+@app.route("/api/v1/memory")
+def api_v1_memory():
+    participant = (request.args.get("participant") or "").strip() or None
+    channel = (request.args.get("channel") or "").strip() or None
+    limit = max(1, min(int(request.args.get("limit", 120)), 500))
+    items = list_memory_entries(limit=limit, participant=participant, channel=channel)
+    return jsonify({"ok": True, "items": items, "count": len(items)})
+
+
+@app.route("/api/v1/feedback", methods=["GET", "POST"])
+def api_v1_feedback():
+    if request.method == "GET":
+        participant = (request.args.get("participant") or "").strip() or None
+        limit = max(1, min(int(request.args.get("limit", 100)), 500))
+        return jsonify(
+            {
+                "ok": True,
+                "items": list_decision_feedback(limit=limit, participant=participant),
+            }
+        )
+
+    data = request.get_json(silent=True) or {}
+    participant = (data.get("participant") or "unknown").strip()
+    channel = (data.get("channel") or "general").strip()
+    preference_key = (data.get("preference_key") or "style").strip()
+    preference_value = (data.get("preference_value") or "").strip()
+    weight = data.get("weight", 1.0)
+    if not preference_value:
+        return jsonify({"ok": False, "error": "preference_value is required"}), 400
+
+    save_decision_feedback(
+        participant=participant,
+        channel=channel,
+        preference_key=preference_key,
+        preference_value=preference_value,
+        weight=weight,
+    )
+    log_event(
+        "info",
+        "feedback_saved",
+        f"Saved decision feedback for {participant}",
+        {
+            "channel": channel,
+            "preference_key": preference_key,
+            "preference_value": preference_value,
+        },
+    )
+    return jsonify({"ok": True})
+
+
+@app.route("/api/v1/command", methods=["POST"])
+def api_v1_command():
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    command = (data.get("command") or data.get("message") or "").strip()
+    if not command:
+        return jsonify({"ok": False, "error": "command is required"}), 400
+
+    result = process_communication_event(
+        channel="command",
+        participant=data.get("participant") or "owner",
+        content=command,
+        subject="manual_command",
+        metadata={"source": "api_v1_command"},
+    )
+    log_event("info", "command_v1", f"Processed v1 command: {command[:80]}")
+    return jsonify({"ok": True, "result": result})
+
+
+@app.route("/api/v1/inbox", methods=["POST"])
+def api_v1_inbox():
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    channel = (data.get("channel") or "chat").strip().lower()
+    participant = (data.get("participant") or data.get("from") or "unknown").strip()
+    content = (data.get("content") or data.get("message") or data.get("body") or "").strip()
+    subject = (data.get("subject") or "").strip()
+    external_id = (data.get("external_id") or "").strip() or f"{channel}-{datetime.utcnow().timestamp()}"
+    sender_name = (data.get("sender_name") or "").strip()
+    metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+
+    if channel not in {"chat", "command", "sms", "email", "call", "notification"}:
+        return jsonify({"ok": False, "error": "Unsupported channel"}), 400
+    if not content:
+        return jsonify({"ok": False, "error": "content is required"}), 400
+
+    contact = find_contact(participant) if channel in {"sms", "call"} else None
+    result = process_communication_event(
+        channel=channel,
+        participant=participant,
+        content=content,
+        subject=subject,
+        external_id=external_id,
+        sender_name=sender_name,
+        contact=contact,
+        metadata=metadata,
+    )
+
+    if channel == "sms":
+        save_message(
+            message_sid=external_id,
+            sender_number=participant,
+            body=content,
+            sender_name=sender_name or (contact.get("name") if contact else ""),
+            ai_reply=result.get("reply", ""),
+            classification=result.get("classification", "normal"),
+            blocked=bool(result.get("should_block", False)),
+            emergency=bool(result.get("is_emergency", False)),
+        )
+    elif channel == "email":
+        save_email_message(
+            email_id=external_id,
+            sender_email=participant,
+            body=content,
+            sender_name=sender_name,
+            subject=subject,
+            ai_reply=result.get("reply", ""),
+            classification=result.get("classification", "normal"),
+            blocked=bool(result.get("should_block", False)),
+            emergency=bool(result.get("is_emergency", False)),
+        )
+    elif channel == "call":
+        create_call_session(
+            call_sid=external_id,
+            caller_number=participant,
+            caller_name=sender_name or (contact.get("name") if contact else ""),
+            known_contact=bool(contact),
+        )
+        append_call_turn(external_id, "caller", content)
+        append_call_turn(
+            external_id,
+            load_settings().get("agent_name", "ARIA"),
+            result.get("reply", ""),
+        )
+        update_call(
+            external_id,
+            ai_last_reply=result.get("reply", ""),
+            ai_summary=result.get("summary", ""),
+            emergency=1 if result.get("is_emergency") else 0,
+            spam=1 if result.get("is_spam") else 0,
+            blocked=1 if result.get("should_block") else 0,
+            status=result.get("classification", "received"),
+        )
+
+    log_event(
+        "info",
+        "inbox_v1_processed",
+        f"Processed {channel} event from {participant}",
+        {"channel": channel, "participant": participant, "external_id": external_id},
+    )
+    return jsonify({"ok": True, "result": result})
+
+
+@app.route("/api/v1/overview")
+def api_v1_overview():
+    payload = dashboard_payload()
+    return jsonify(
+        {
+            "ok": True,
+            "core": {
+                "project_title": "Personal Autonomous AI Communication Assistant",
+                "objective": "Behave like the owner across chat, calls, SMS, and email with memory and personality.",
+                "local_processing": payload["settings"].get("privacy", {}).get("local_only_mode", True),
+            },
+            "settings": payload["settings"],
+            "stats": payload["stats"],
+            "timeline": payload["timeline"][:60],
+            "memory_count": len(payload.get("memory", [])),
+            "api": {
+                "ingest": "/api/v1/inbox",
+                "command": "/api/v1/command",
+                "overview": "/api/v1/overview",
+                "personality": "/api/v1/personality",
+                "decision_engine": "/api/v1/decision-engine",
+                "memory": "/api/v1/memory",
+            },
+        }
+    )
+
+
+@app.route("/api/v1/contacts", methods=["GET", "POST"])
+def api_v1_contacts():
+    if request.method == "GET":
+        return jsonify({"ok": True, "contacts": list_contacts()})
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    phone = (data.get("phone") or "").strip()
+    category = (data.get("category") or "known").strip()
+    notes = (data.get("notes") or "").strip()
+    if not name or not phone:
+        return jsonify({"ok": False, "error": "name and phone are required"}), 400
+    add_contact(name=name, phone=phone, category=category, notes=notes)
+    return jsonify({"ok": True, "contacts": list_contacts()})
+
+
+@app.route("/api/v1/contacts/<int:contact_id>", methods=["DELETE"])
+def api_v1_contacts_delete(contact_id):
+    delete_contact(contact_id)
+    return jsonify({"ok": True, "contacts": list_contacts()})
+
+
+@app.route("/api/v1/voice/options")
+def api_v1_voice_options():
+    settings = load_settings()
+    return jsonify(
+        {
+            "ok": True,
+            "browser_voice_supported": True,
+            "language": settings.get("language", "en-US"),
+            "twilio_voice": settings.get("twilio_voice", "alice"),
+            "web_voice_hint": "Use iPhone Safari or Chrome for best speech recognition support.",
+        }
+    )
+
+
 @app.route("/api/stats")
 def api_stats():
     payload = dashboard_payload()
@@ -1061,8 +1908,11 @@ def api_stats():
             "twilio_configured": payload["twilio"]["configured"],
             "calls_total": payload["stats"]["calls_total"],
             "messages_total": payload["stats"]["messages_total"],
+            "emails_total": payload["stats"]["emails_total"],
+            "memory_total": payload["stats"]["memory_total"],
             "blocked_total": payload["stats"]["blocked_calls"]
-            + payload["stats"]["blocked_messages"],
+            + payload["stats"]["blocked_messages"]
+            + payload["stats"]["blocked_emails"],
         }
     )
 
@@ -1077,7 +1927,14 @@ def api_test_ai():
     data = request.get_json(silent=True) or {}
     message = data.get("message", "")
     interaction_type = data.get("type", "command")
-    result = ask_agent(message, interaction_type=interaction_type)
+    channel = "command" if interaction_type == "command" else interaction_type
+    result = process_communication_event(
+        channel=channel,
+        participant=data.get("participant") or "test-user",
+        content=message,
+        subject="manual_test",
+        metadata={"source": "api_test_ai"},
+    )
     log_event(
         "info",
         "ai_test",
@@ -1095,7 +1952,13 @@ def api_chat():
     if not message:
         return jsonify({"success": False, "error": "Message is required."}), 400
 
-    result = ask_agent(message, interaction_type="command")
+    result = process_communication_event(
+        channel="command",
+        participant=data.get("participant") or "owner",
+        content=message,
+        subject="chat",
+        metadata={"source": "api_chat"},
+    )
     log_event("info", "dashboard_command", f"Processed dashboard command: {message}")
 
     lowered = message.lower()

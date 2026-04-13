@@ -1,411 +1,636 @@
-/**
- * ARIA - Mohammed's Personal AI Agent
- * JavaScript for Dashboard
- * 100% FREE • No Twilio • No Monthly Fees
- */
-
-class AriaDashboard {
+class PersonalAssistantApp {
     constructor() {
         this.recognition = null;
-        
-        // Initialize voice recognition if available
-        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            this.recognition = new SpeechRecognition();
-            this.recognition.continuous = false;
-            this.recognition.interimResults = false;
-            
-            this.recognition.onresult = (event) => {
-                const transcript = event.results[0][0].transcript;
-                document.getElementById('command-input').value = transcript;
-            };
+        this.isListening = false;
+        this.currentTranscript = "";
+        this.synth = window.speechSynthesis || null;
+
+        this.bindEvents();
+        this.setupSpeechRecognition();
+        this.setupVoices();
+        this.loadAll();
+
+        setInterval(() => this.loadAll(false), 30000);
+    }
+
+    bindEvents() {
+        this.on("refresh-btn", "click", () => this.loadAll(true));
+        this.on("send-voice-btn", "click", () => this.sendVoiceCommand());
+        this.on("listen-btn", "click", () => this.startListening());
+        this.on("stop-listen-btn", "click", () => this.stopListening());
+        this.on("send-command-btn", "click", () => this.sendTypedCommand());
+        this.on("process-inbox-btn", "click", () => this.processInboxEvent());
+        this.on("save-personality-btn", "click", () => this.savePersonality());
+        this.on("save-decision-btn", "click", () => this.saveDecisionEngine());
+        this.on("save-settings-btn", "click", () => this.saveCoreSettings());
+        this.on("toggle-agent-btn", "click", () => this.applyAgentToggle());
+        this.on("load-memory-btn", "click", () => this.loadMemory());
+        this.on("add-contact-btn", "click", () => this.addContact());
+
+        const contactList = document.getElementById("contact-list");
+        if (contactList) {
+            contactList.addEventListener("click", (event) => {
+                const button = event.target.closest("button[data-delete-contact]");
+                if (!button) {
+                    return;
+                }
+                const id = Number(button.getAttribute("data-delete-contact"));
+                if (id) {
+                    this.deleteContact(id);
+                }
+            });
         }
 
-        this.initializeApp();
-        this.setupEventListeners();
-        this.loadInitialData();
-        
-        // Auto-refresh every 30 seconds
-        setInterval(() => this.refreshDashboard(), 30000);
-    }
-
-    /**
-     * Initialize the application
-     */
-    initializeApp() {
-        console.log('ARIA Dashboard Initializing...');
-        
-        // Set initial status
-        this.updateAgentStatus(false);
-        this.updateSystemStatus('online');
-    }
-
-    /**
-     * Setup all event listeners
-     */
-    setupEventListeners() {
-        // Keyboard shortcuts
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 'Enter') {
-                this.sendCommand();
-            }
+        document.querySelectorAll(".quick-action").forEach((button) => {
+            button.addEventListener("click", async () => {
+                const command = button.getAttribute("data-command") || "";
+                if (!command) {
+                    return;
+                }
+                const input = document.getElementById("command-input");
+                if (input) {
+                    input.value = command;
+                }
+                await this.sendTypedCommand();
+            });
         });
     }
 
-    /**
-     * Load initial dashboard data
-     */
-    async loadInitialData() {
-        try {
-            await Promise.all([
-                this.refreshDashboard(),
-            ]);
-        } catch (error) {
-            this.logLocal('error', 'Failed to load initial data');
+    on(id, event, handler) {
+        const element = document.getElementById(id);
+        if (element) {
+            element.addEventListener(event, handler);
         }
     }
 
-    /**
-     * Refresh all dashboard data
-     */
-    async refreshDashboard(force = false) {
+    async loadAll(showStatus = true) {
         try {
-            const [settings, stats, contacts, calls, messages, events, webhooks] = await Promise.all([
-                this.fetchJson('/api/settings'),
-                this.fetchJson('/api/stats'),
-                this.fetchJson('/api/contacts'),
-                this.fetchJson('/api/calls'),
-                this.fetchJson('/api/messages'),
-                this.fetchJson('/api/events'),
-                this.fetchJson('/api/webhooks'),
+            const [overview, events, contacts] = await Promise.all([
+                this.fetchJson("/api/v1/overview"),
+                this.fetchJson("/api/events"),
+                this.fetchJson("/api/v1/contacts"),
             ]);
 
-            this.renderSettings(settings);
-            this.renderStats(stats);
-            this.renderContacts(contacts);
-            this.renderCalls(calls);
-            this.renderMessages(messages);
+            this.renderOverview(overview);
             this.renderEvents(events);
-            this.renderWebhooks(webhooks);
+            this.renderContacts(contacts.contacts || []);
 
+            if (showStatus) {
+                this.setStatus("Dashboard synced.");
+            }
         } catch (error) {
-            this.logLocal('error', 'Refresh failed: ' + error.message);
+            this.setStatus(`Load failed: ${error.message}`);
         }
     }
 
-    renderSettings(settings) {
-        document.getElementById('agent-enabled').checked = !!settings.agent_enabled;
-        document.getElementById('user-name').value = settings.user_name || '';
-        document.getElementById('agent-name').value = settings.agent_name || '';
-        document.getElementById('owner-phone').value = settings.owner_phone || '';
-        document.getElementById('twilio-voice').value = settings.twilio_voice || 'alice';
-        document.getElementById('public-base-url').value = settings.public_base_url || '';
-        document.getElementById('lm-studio-url').value = settings.lm_studio_url || '';
-        document.getElementById('lm-studio-model').value = settings.lm_studio_model || '';
-        document.getElementById('mode').value = settings.mode || 'PHONE_MODE';
-        document.getElementById('block-unknown-callers').checked = !!settings.block_unknown_callers;
-        document.getElementById('block-unknown-sms').checked = !!settings.block_unknown_sms;
-        document.getElementById('auto-reply-sms').checked = !!settings.auto_reply_sms;
-        document.getElementById('save-recordings').checked = !!settings.save_recordings;
+    renderOverview(payload) {
+        if (!payload || !payload.ok) {
+            return;
+        }
+        const settings = payload.settings || {};
+        const stats = payload.stats || {};
+
+        this.setText("calls-total", stats.calls_total ?? 0);
+        this.setText("messages-total", stats.messages_total ?? 0);
+        this.setText("emails-total", stats.emails_total ?? 0);
+        this.setText("memory-total", stats.memory_total ?? 0);
+        this.setText(
+            "blocked-total",
+            (stats.blocked_calls ?? 0) + (stats.blocked_messages ?? 0) + (stats.blocked_emails ?? 0),
+        );
+        this.setText("emergencies-total", stats.emergencies ?? 0);
+
+        this.updateAgentChip(Boolean(settings.agent_enabled));
+        this.setChecked("agent-enabled", Boolean(settings.agent_enabled));
+        this.setInput("user-name", settings.user_name || "");
+        this.setInput("agent-name", settings.agent_name || "");
+        this.setInput("owner-phone", settings.owner_phone || "");
+        this.setInput("public-base-url", settings.public_base_url || "");
+        this.setInput("mode", settings.mode || "PHONE_MODE");
+
+        const personality = settings.personality_profile || {};
+        this.setInput("personality-tone", personality.tone || "casual");
+        this.setChecked("personality-concise", Boolean(personality.concise));
+        this.setChecked("personality-slang", Boolean(personality.allow_slang));
+        this.setChecked("personality-avoid-robotic", Boolean(personality.avoid_robotic));
+        this.setInput("personality-notes", personality.style_notes || "");
+
+        const decision = settings.decision_engine || {};
+        this.setChecked("decision-auto-chat", Boolean(decision.auto_reply_chat));
+        this.setChecked("decision-auto-sms", Boolean(decision.auto_reply_sms));
+        this.setChecked("decision-auto-email", Boolean(decision.auto_reply_email));
+        this.setChecked("decision-auto-call", Boolean(decision.auto_reply_call));
+        this.setChecked("decision-notify-urgent", Boolean(decision.urgent_always_notify));
+        this.setChecked("decision-human-override", Boolean(decision.human_override_on_urgent));
+
+        this.renderTimeline(payload.timeline || []);
+        this.loadMemory();
     }
 
-    renderStats(stats) {
-        document.getElementById('backend-status').textContent = stats.backend_online ? 'Online' : 'Offline';
-        document.getElementById('lm-status').textContent = stats.lm_connected ? 'Connected' : 'Disconnected';
-        document.getElementById('twilio-status').textContent = stats.twilio_configured ? 'Configured' : 'Not Configured';
-        document.getElementById('calls-total').textContent = stats.calls_total || 0;
-        document.getElementById('messages-total').textContent = stats.messages_total || 0;
-        document.getElementById('blocked-total').textContent = stats.blocked_total || 0;
-    }
-
-    renderContacts(contacts) {
-        const container = document.getElementById('contact-list');
-        if (!contacts.length) {
-            container.innerHTML = '<div class="empty-state">No contacts saved yet.</div>';
+    renderTimeline(entries) {
+        const container = document.getElementById("timeline-list");
+        if (!container) {
+            return;
+        }
+        if (!entries.length) {
+            container.innerHTML = "<p class='hint'>No communication events yet.</p>";
             return;
         }
 
-        container.innerHTML = contacts.map((contact) => `
-            <div class="list-item">
-                <div>
-                    <strong>${this.escapeHtml(contact.name)}</strong>
-                    <div class="meta">${this.escapeHtml(contact.phone)} • ${this.escapeHtml(contact.category)}</div>
-                </div>
-                <button class="danger-btn" onclick="deleteContact(${contact.id})">Delete</button>
-            </div>
-        `).join('');
+        container.innerHTML = entries
+            .slice(0, 60)
+            .map((entry) => {
+                const channel = this.escape((entry.channel || "system").toUpperCase());
+                const title = this.escape(entry.title || "Untitled");
+                const summary = this.escape(entry.summary || "");
+                const timestamp = this.escape(entry.timestamp || "-");
+                return `
+                    <article class="timeline-item">
+                        <div class="timeline-head">
+                            <span class="timeline-channel">${channel}</span>
+                            <span class="timeline-time">${timestamp}</span>
+                        </div>
+                        <p class="timeline-title">${title}</p>
+                        <p class="timeline-summary">${summary}</p>
+                    </article>
+                `;
+            })
+            .join("");
     }
 
-    renderCalls(calls) {
-        const container = document.getElementById('call-list');
-        if (!calls.length) {
-            container.innerHTML = '<div class="empty-state">No calls saved yet.</div>';
-            return;
+    async loadMemory() {
+        const participant = this.value("memory-participant");
+        const channel = this.value("memory-channel");
+        const limit = this.value("memory-limit") || "80";
+        const query = new URLSearchParams();
+        query.set("limit", limit);
+        if (participant) {
+            query.set("participant", participant);
+        }
+        if (channel) {
+            query.set("channel", channel);
         }
 
-        container.innerHTML = calls.map((call) => `
-            <div class="list-item vertical">
-                <div class="list-title-row">
-                    <strong>${this.escapeHtml(call.caller_name || call.caller_number)}</strong>
-                    <span class="pill ${call.blocked ? 'pill-danger' : 'pill-soft'}">${this.escapeHtml(call.status || 'received')}</span>
-                </div>
-                <div class="meta">${this.escapeHtml(call.caller_number)} • ${this.escapeHtml(call.started_at || '')}</div>
-                <div class="body-text">${this.escapeHtml(call.transcript || 'No transcript yet.')}</div>
-                ${call.recording_url ? `<a class="linkish" href="${call.recording_url}" target="_blank" rel="noreferrer">Open recording</a>` : ''}
-            </div>
-        `).join('');
-    }
-
-    renderMessages(messages) {
-        const container = document.getElementById('message-list');
-        if (!messages.length) {
-            container.innerHTML = '<div class="empty-state">No messages saved yet.</div>';
-            return;
+        try {
+            const data = await this.fetchJson(`/api/v1/memory?${query.toString()}`);
+            const container = document.getElementById("memory-list");
+            if (!container) {
+                return;
+            }
+            const items = data.items || [];
+            if (!items.length) {
+                container.innerHTML = "<p class='hint'>No memory entries yet.</p>";
+                return;
+            }
+            container.innerHTML = items
+                .map((item) => {
+                    const channelLabel = this.escape((item.channel || "chat").toUpperCase());
+                    const direction = this.escape(item.direction || "incoming");
+                    const participantLabel = this.escape(item.participant || "unknown");
+                    const content = this.escape((item.content || "").slice(0, 220));
+                    const timestamp = this.escape(item.created_at || "-");
+                    return `
+                        <article class="timeline-item">
+                            <div class="timeline-head">
+                                <span class="timeline-channel">${channelLabel} ${direction}</span>
+                                <span class="timeline-time">${timestamp}</span>
+                            </div>
+                            <p class="timeline-title">${participantLabel}</p>
+                            <p class="timeline-summary">${content}</p>
+                        </article>
+                    `;
+                })
+                .join("");
+        } catch (error) {
+            this.setStatus(`Memory load failed: ${error.message}`);
         }
-
-        container.innerHTML = messages.map((message) => `
-            <div class="list-item vertical">
-                <div class="list-title-row">
-                    <strong>${this.escapeHtml(message.sender_name || message.sender_number)}</strong>
-                    <span class="pill ${message.blocked ? 'pill-danger' : 'pill-soft'}">${this.escapeHtml(message.classification || 'unknown')}</span>
-                </div>
-                <div class="meta">${this.escapeHtml(message.sender_number)} • ${this.escapeHtml(message.created_at || '')}</div>
-                <div class="body-text">${this.escapeHtml(message.body || '')}</div>
-                ${message.ai_reply ? `<div class="reply-text">ARIA: ${this.escapeHtml(message.ai_reply)}</div>` : ''}
-            </div>
-        `).join('');
     }
 
     renderEvents(events) {
-        const container = document.getElementById('terminal-log');
+        const container = document.getElementById("events-list");
+        if (!container) {
+            return;
+        }
         if (!events.length) {
-            container.innerHTML = '<div class="empty-state">No activity yet.</div>';
+            container.innerHTML = "<p class='hint'>No events yet.</p>";
             return;
         }
 
-        container.innerHTML = events.map((event) => `
-            <div class="log-entry ${this.eventClass(event.level)}">
-                <span class="timestamp">[${this.escapeHtml(event.created_at)}]</span>
-                <span class="message">${this.escapeHtml(event.message)}</span>
-            </div>
-        `).join('');
+        container.innerHTML = events
+            .slice(0, 40)
+            .map((event) => {
+                const level = this.escape(event.level || "info");
+                const type = this.escape(event.event_type || "event");
+                const message = this.escape(event.message || "");
+                const at = this.escape(event.created_at || "-");
+                return `
+                    <div class="event ${level}">
+                        <small>[${at}] ${type}</small>
+                        <div>${message}</div>
+                    </div>
+                `;
+            })
+            .join("");
     }
 
-    renderWebhooks(webhooks) {
-        document.getElementById('webhook-call').textContent = webhooks.incoming_call || '(set Public base URL first)';
-        document.getElementById('webhook-sms').textContent = webhooks.incoming_sms || '(set Public base URL first)';
-        document.getElementById('webhook-status').textContent = webhooks.call_status || '(set Public base URL first)';
+    renderContacts(contacts) {
+        const container = document.getElementById("contact-list");
+        if (!container) {
+            return;
+        }
+        if (!contacts.length) {
+            container.innerHTML = "<p class='hint'>No contacts saved.</p>";
+            return;
+        }
+
+        container.innerHTML = contacts
+            .map((contact) => {
+                const name = this.escape(contact.name || "");
+                const phone = this.escape(contact.phone || "");
+                const category = this.escape(contact.category || "known");
+                return `
+                    <div class="list-item">
+                        <div>
+                            <strong>${name}</strong>
+                            <div class="hint">${phone} - ${category}</div>
+                        </div>
+                        <button class="btn btn-ghost" data-delete-contact="${contact.id}">Delete</button>
+                    </div>
+                `;
+            })
+            .join("");
     }
 
-    async saveSettings() {
+    async saveCoreSettings() {
         const payload = {
-            agent_enabled: document.getElementById('agent-enabled').checked,
-            user_name: document.getElementById('user-name').value.trim(),
-            agent_name: document.getElementById('agent-name').value.trim(),
-            owner_phone: document.getElementById('owner-phone').value.trim(),
-            twilio_voice: document.getElementById('twilio-voice').value.trim(),
-            public_base_url: document.getElementById('public-base-url').value.trim(),
-            lm_studio_url: document.getElementById('lm-studio-url').value.trim(),
-            lm_studio_model: document.getElementById('lm-studio-model').value.trim(),
-            mode: document.getElementById('mode').value.trim(),
-            block_unknown_callers: document.getElementById('block-unknown-callers').checked,
-            block_unknown_sms: document.getElementById('block-unknown-sms').checked,
-            auto_reply_sms: document.getElementById('auto-reply-sms').checked,
-            save_recordings: document.getElementById('save-recordings').checked,
+            agent_enabled: this.checked("agent-enabled"),
+            user_name: this.value("user-name"),
+            agent_name: this.value("agent-name"),
+            owner_phone: this.value("owner-phone"),
+            public_base_url: this.value("public-base-url"),
+            mode: this.value("mode"),
         };
-
         try {
-            await this.fetchJson('/api/settings', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+            await this.fetchJson("/api/v1/settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             });
-            this.logLocal('system', 'Settings saved');
-            await this.refreshDashboard(true);
+            this.setStatus("Core settings saved.");
+            await this.loadAll(false);
         } catch (error) {
-            this.logLocal('error', error.message);
+            this.setStatus(`Save settings failed: ${error.message}`);
         }
     }
 
-    async toggleAgent() {
-        const enabled = document.getElementById('agent-enabled').checked;
+    async applyAgentToggle() {
         try {
-            await this.fetchJson('/api/toggle-agent', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ enabled }),
+            await this.fetchJson("/api/toggle-agent", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ enabled: this.checked("agent-enabled") }),
             });
-            this.logLocal('action', `Agent turned ${enabled ? 'on' : 'off'}`);
-            await this.refreshDashboard(true);
+            this.setStatus(`Agent ${this.checked("agent-enabled") ? "enabled" : "disabled"}.`);
+            await this.loadAll(false);
         } catch (error) {
-            this.logLocal('error', error.message);
+            this.setStatus(`Toggle failed: ${error.message}`);
         }
     }
 
-    async stopAria() {
-        if (!confirm('🛑 Stop ARIA agent? Server will shutdown gracefully.')) return;
+    async savePersonality() {
+        const payload = {
+            tone: this.value("personality-tone"),
+            concise: this.checked("personality-concise"),
+            allow_slang: this.checked("personality-slang"),
+            avoid_robotic: this.checked("personality-avoid-robotic"),
+            style_notes: this.value("personality-notes"),
+        };
         try {
-            await fetch('/shutdown', { method: 'POST' });
-            this.logLocal('action', 'ARIA stopped - page will reload');
-            setTimeout(() => location.reload(), 2000);
+            await this.fetchJson("/api/v1/personality", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            this.setStatus("Personality profile saved.");
+            await this.loadAll(false);
         } catch (error) {
-            this.logLocal('error', 'Stop failed: ' + error.message);
+            this.setStatus(`Save personality failed: ${error.message}`);
+        }
+    }
+
+    async saveDecisionEngine() {
+        const payload = {
+            auto_reply_chat: this.checked("decision-auto-chat"),
+            auto_reply_sms: this.checked("decision-auto-sms"),
+            auto_reply_email: this.checked("decision-auto-email"),
+            auto_reply_call: this.checked("decision-auto-call"),
+            urgent_always_notify: this.checked("decision-notify-urgent"),
+            human_override_on_urgent: this.checked("decision-human-override"),
+        };
+        try {
+            await this.fetchJson("/api/v1/decision-engine", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            this.setStatus("Decision engine saved.");
+            await this.loadAll(false);
+        } catch (error) {
+            this.setStatus(`Save decision engine failed: ${error.message}`);
+        }
+    }
+
+    async sendTypedCommand() {
+        const message = this.value("command-input");
+        if (!message) {
+            return;
+        }
+        const channel = this.value("command-channel") || "command";
+        try {
+            let result;
+            if (channel === "command" || channel === "chat") {
+                const data = await this.fetchJson("/api/v1/command", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ command: message, participant: "owner" }),
+                });
+                result = data.result || {};
+            } else {
+                const data = await this.fetchJson("/api/v1/inbox", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        channel,
+                        participant: "test-user",
+                        content: message,
+                        subject: "manual_test",
+                    }),
+                });
+                result = data.result || {};
+            }
+
+            this.renderAssistantResult(result);
+            this.setInput("command-input", "");
+            if (this.checked("auto-speak-toggle")) {
+                this.speak(result.reply || "");
+            }
+            await this.loadAll(false);
+        } catch (error) {
+            this.setStatus(`Command failed: ${error.message}`);
+        }
+    }
+
+    async sendVoiceCommand() {
+        const message = this.value("voice-input");
+        if (!message) {
+            this.setStatus("Voice/command text is empty.");
+            return;
+        }
+        try {
+            const data = await this.fetchJson("/api/v1/command", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ command: message, participant: "owner" }),
+            });
+            const result = data.result || {};
+            this.renderAssistantResult(result);
+            if (this.checked("auto-speak-toggle")) {
+                this.speak(result.reply || "");
+            }
+            await this.loadAll(false);
+        } catch (error) {
+            this.setStatus(`Voice command failed: ${error.message}`);
+        }
+    }
+
+    async processInboxEvent() {
+        const payload = {
+            channel: this.value("ingest-channel") || "chat",
+            participant: this.value("ingest-participant"),
+            sender_name: this.value("ingest-sender-name"),
+            subject: this.value("ingest-subject"),
+            content: this.value("ingest-content"),
+        };
+        if (!payload.participant || !payload.content) {
+            this.setStatus("Participant and content are required.");
+            return;
+        }
+        try {
+            const data = await this.fetchJson("/api/v1/inbox", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            this.renderAssistantResult(data.result || {});
+            this.setStatus("Incoming event processed.");
+            await this.loadAll(false);
+        } catch (error) {
+            this.setStatus(`Inbox processing failed: ${error.message}`);
         }
     }
 
     async addContact() {
         const payload = {
-            name: document.getElementById('contact-name').value.trim(),
-            phone: document.getElementById('contact-phone').value.trim(),
-            category: document.getElementById('contact-category').value,
+            name: this.value("contact-name"),
+            phone: this.value("contact-phone"),
+            category: this.value("contact-category") || "known",
         };
-
+        if (!payload.name || !payload.phone) {
+            this.setStatus("Contact name and phone are required.");
+            return;
+        }
         try {
-            await this.fetchJson('/api/contacts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+            await this.fetchJson("/api/v1/contacts", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             });
-            document.getElementById('contact-name').value = '';
-            document.getElementById('contact-phone').value = '';
-            this.logLocal('system', 'Contact saved');
-            await this.refreshDashboard(true);
+            this.setInput("contact-name", "");
+            this.setInput("contact-phone", "");
+            this.setStatus("Contact saved.");
+            await this.loadAll(false);
         } catch (error) {
-            this.logLocal('error', error.message);
+            this.setStatus(`Add contact failed: ${error.message}`);
         }
     }
 
-    async deleteContact(contactId) {
+    async deleteContact(id) {
         try {
-            await this.fetchJson(`/api/contacts/${contactId}`, { method: 'DELETE' });
-            this.logLocal('action', `Deleted contact #${contactId}`);
-            await this.refreshDashboard(true);
+            await this.fetchJson(`/api/v1/contacts/${id}`, { method: "DELETE" });
+            this.setStatus("Contact deleted.");
+            await this.loadAll(false);
         } catch (error) {
-            this.logLocal('error', error.message);
+            this.setStatus(`Delete contact failed: ${error.message}`);
         }
     }
 
-    async sendCommand() {
-        const message = document.getElementById('command-input').value.trim();
-        const type = document.getElementById('test-type').value;
-        if (!message) {
+    renderAssistantResult(result) {
+        this.setText("assistant-reply", result.reply || "No reply.");
+        this.setText("assistant-action", `action: ${result.action || "-"}`);
+        this.setText("assistant-classification", `classification: ${result.classification || "-"}`);
+    }
+
+    setupSpeechRecognition() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            this.setStatus("Speech recognition unavailable in this browser.");
             return;
         }
+        this.recognition = new SpeechRecognition();
+        this.recognition.continuous = true;
+        this.recognition.interimResults = true;
+        this.recognition.lang = "en-US";
 
-        try {
-            const data = await this.fetchJson('/api/test-ai', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message, type }),
-            });
-            this.renderAiResult(data.result);
-            this.logLocal('user', `Ran ${type} test: ${message}`);
-            await this.refreshDashboard(true);
-        } catch (error) {
-            this.logLocal('error', error.message);
-        }
+        this.recognition.onstart = () => {
+            this.isListening = true;
+            this.setStatus("Listening...");
+        };
+
+        this.recognition.onend = () => {
+            this.isListening = false;
+            this.setStatus("Mic stopped.");
+        };
+
+        this.recognition.onerror = (event) => {
+            this.isListening = false;
+            this.setStatus(`Speech error: ${event.error}`);
+        };
+
+        this.recognition.onresult = (event) => {
+            let interim = "";
+            for (let i = event.resultIndex; i < event.results.length; i += 1) {
+                const text = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    this.currentTranscript += ` ${text}`;
+                } else {
+                    interim += ` ${text}`;
+                }
+            }
+            this.setInput("voice-input", `${this.currentTranscript} ${interim}`.trim());
+        };
     }
 
-    renderAiResult(result) {
-        document.getElementById('ai-reply').textContent = result.reply || '-';
-        document.getElementById('ai-action').textContent = result.action || '-';
-        document.getElementById('ai-summary').textContent = result.summary || '-';
-        document.getElementById('ai-classification').textContent = result.classification || '-';
-        document.getElementById('ai-provider').textContent = result.provider || '-';
-    }
-
-    quickAction(text) {
-        document.getElementById('command-input').value = text;
-        document.getElementById('test-type').value = 'command';
-        this.sendCommand();
-    }
-
-    setTestTypeAndRun(type, text) {
-        document.getElementById('test-type').value = type;
-        document.getElementById('command-input').value = text;
-        this.sendCommand();
-    }
-
-    toggleVoiceInput() {
+    startListening() {
         if (!this.recognition) {
-            this.logLocal('error', 'Voice recognition is not supported in this browser');
+            this.setStatus("Speech recognition not available.");
             return;
         }
-        this.recognition.start();
+        this.currentTranscript = "";
+        if (!this.isListening) {
+            this.recognition.start();
+        }
     }
 
-    clearLog() {
-        document.getElementById('terminal-log').innerHTML = '';
+    stopListening() {
+        if (this.recognition && this.isListening) {
+            this.recognition.stop();
+        }
     }
 
-    saveLog() {
-        const content = document.getElementById('terminal-log').innerText;
-        const blob = new Blob([content], { type: 'text/plain' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `aria-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+    setupVoices() {
+        if (!this.synth) {
+            return;
+        }
+        const select = document.getElementById("speech-voice");
+        if (!select) {
+            return;
+        }
+        const load = () => {
+            const voices = this.synth.getVoices();
+            select.innerHTML = "";
+            const preferred = voices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+            const list = preferred.length ? preferred : voices;
+            list.forEach((voice) => {
+                const option = document.createElement("option");
+                option.value = voice.name;
+                option.textContent = `${voice.name} (${voice.lang})`;
+                select.appendChild(option);
+            });
+        };
+        load();
+        this.synth.onvoiceschanged = load;
     }
 
-    logLocal(type, message) {
-        const container = document.getElementById('terminal-log');
-        const entry = document.createElement('div');
-        entry.className = `log-entry ${type}`;
-        entry.innerHTML = `<span class="timestamp">[${new Date().toISOString()}]</span><span class="message">${this.escapeHtml(message)}</span>`;
-        container.prepend(entry);
+    speak(text) {
+        if (!this.synth || !text) {
+            return;
+        }
+        const utterance = new SpeechSynthesisUtterance(text);
+        const selectedVoice = this.value("speech-voice");
+        const voices = this.synth.getVoices();
+        const voice = voices.find((item) => item.name === selectedVoice);
+        if (voice) {
+            utterance.voice = voice;
+        }
+        utterance.rate = Number(this.value("speech-rate") || "1");
+        this.synth.cancel();
+        this.synth.speak(utterance);
     }
 
-    eventClass(level) {
-        if (level === 'warning') return 'action';
-        if (level === 'error') return 'error';
-        return 'system';
+    updateAgentChip(enabled) {
+        const chip = document.getElementById("agent-chip");
+        if (!chip) {
+            return;
+        }
+        chip.textContent = enabled ? "Agent ON" : "Agent OFF";
+        chip.className = enabled ? "chip chip-on" : "chip chip-off";
     }
 
-    escapeHtml(value) {
-        return String(value)
-            .replace(/&/g, '&')
-            .replace(/</g, '<')
-            .replace(/>/g, '>')
-            .replace(/"/g, '"')
-            .replace(/'/g, '&#39;');
+    setStatus(message) {
+        this.setText("speech-status", message);
     }
 
     async fetchJson(url, options = {}) {
         const response = await fetch(url, options);
+        const isJson = response.headers.get("content-type")?.includes("application/json");
+        const body = isJson ? await response.json() : {};
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            throw new Error(body.error || `HTTP ${response.status}`);
         }
-        return response.json();
+        return body;
     }
 
-    updateAgentStatus(enabled) {
-        const chip = document.getElementById('agent-state-chip');
-        chip.textContent = enabled ? 'ON' : 'OFF';
-        chip.className = enabled ? 'panel-badge success' : 'panel-badge';
+    value(id) {
+        const element = document.getElementById(id);
+        return element ? String(element.value || "").trim() : "";
     }
 
-    updateSystemStatus(status) {
-        // System status update handler
+    checked(id) {
+        const element = document.getElementById(id);
+        return element ? Boolean(element.checked) : false;
+    }
+
+    setInput(id, value) {
+        const element = document.getElementById(id);
+        if (element) {
+            element.value = value;
+        }
+    }
+
+    setChecked(id, checked) {
+        const element = document.getElementById(id);
+        if (element) {
+            element.checked = Boolean(checked);
+        }
+    }
+
+    setText(id, value) {
+        const element = document.getElementById(id);
+        if (element) {
+            element.textContent = value;
+        }
+    }
+
+    escape(value) {
+        return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    window.ariaApp = new AriaDashboard();
+document.addEventListener("DOMContentLoaded", () => {
+    window.personalAssistantApp = new PersonalAssistantApp();
 });
-
-// Global function mappings
-window.refreshDashboard = () => window.ariaApp?.refreshDashboard();
-window.saveSettings = () => window.ariaApp?.saveSettings();
-window.toggleAgent = () => window.ariaApp?.toggleAgent();
-window.addContact = () => window.ariaApp?.addContact();
-window.deleteContact = (contactId) => window.ariaApp?.deleteContact(contactId);
-window.sendCommand = () => window.ariaApp?.sendCommand();
-window.quickAction = (text) => window.ariaApp?.quickAction(text);
-window.setTestTypeAndRun = (type, text) => window.ariaApp?.setTestTypeAndRun(type, text);
-window.toggleVoiceInput = () => window.ariaApp?.toggleVoiceInput();
-window.clearLog = () => window.ariaApp?.clearLog();
-window.saveLog = () => window.ariaApp?.saveLog();
